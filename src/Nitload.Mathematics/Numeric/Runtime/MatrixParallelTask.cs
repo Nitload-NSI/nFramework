@@ -14,24 +14,30 @@ using System.Runtime.InteropServices;
 
 namespace Nitload.Mathematics.Numeric.Runtime
 {
+    [InlineArray(4)]
+    public struct MatrixParallelSourceArray
+    {
+
+        private MatrixParallelSource _source;
+
+    }
+
     [StructLayout(LayoutKind.Explicit, Size = 24)]
     public struct MatrixParallelSource
     {
 
         #region source
 
-        [FieldOffset(0)] internal L4.AddressSource Source;
-        [FieldOffset(4)] internal uint Size;
-        [FieldOffset(8)] internal nuint SourceAddress;
-
-        #endregion
-
-        #region handle
-
-        [FieldOffset(8)] internal L4.Handle Handle;
-        [FieldOffset(8)] public nuint MappedAddress;
-        [FieldOffset(16)] internal int Count;
-        [FieldOffset(20)] internal int Offset;
+        [FieldOffset(0)]
+        internal L4.AddressSource Source;
+        [FieldOffset(8)]
+        public uint Size;
+        [FieldOffset(16)]
+        public ulong SourceAddress;
+        [FieldOffset(16)]
+        public ulong MappedAddress;
+        [FieldOffset(0)]
+        public MatrixPackToL4Configuration Description;
 
         #endregion
     }
@@ -45,47 +51,37 @@ namespace Nitload.Mathematics.Numeric.Runtime
             Unsafe.SkipInit(out this);
         }
 
-        private static bool VerifySize { get; } = Unsafe.SizeOf<MatrixParallelTask>() == 128 ?
-                                                  true :
-                                                  throw new InvalidOleVariantTypeException($"Size of {nameof(MatrixParallelTask)} is not 128 bytes. Please verify runtime environment or concat lib maintainer.");
-
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void Copy(
-                           MatrixParallelTask* source,
-                           MatrixParallelTask* target
-        )
+        public static void Copy(MatrixParallelTask *source, MatrixParallelTask *target)
         {
-            Buffer.MemoryCopy(source, target, sizeof(MatrixParallelTask),
-                              sizeof(MatrixParallelTask));
+            System.Buffer.MemoryCopy(source, target, sizeof(MatrixParallelTask), sizeof(MatrixParallelTask));
         }
 
         #region mask
 
-        [FieldOffset(64)] private M512 Hi;
-        [FieldOffset(0)] private M512 Lo;
+        [FieldOffset(64)]
+        private M512 Hi;
+        [FieldOffset(0)]
+        private M512 Lo;
 
         #endregion
 
         #region layout
 
-        [FieldOffset(0)] public MatrixParallelSource Buffer0;
-        [FieldOffset(24)] public MatrixParallelSource Buffer1;
-        [FieldOffset(48)] public MatrixParallelSource Buffer2;
-        [FieldOffset(72)] public MatrixParallelSource Buffer3;
-        [FieldOffset(96)] public MatrixElementType ElementType;
-        [FieldOffset(98)] internal MatrixIntrinsicHandle ComputeHandle;
-        [FieldOffset(100)] private uint _reverse4;
-        [FieldOffset(104)] private ulong _reserved8;
-        [FieldOffset(112)] public M128 ScalarPack;
+        [FieldOffset(0)]
+        public MatrixParallelSourceArray Buffer;
+        [FieldOffset(96)]
+        internal MatrixSimdInstruction ComputeInstruction;
+        [FieldOffset(100)]
+        private uint _reverse4;
+        [FieldOffset(104)]
+        private ulong _reserved8;
+        [FieldOffset(112)]
+        public M128 ScalarPack;
 
-        public override readonly bool Equals(
-                                      object obj
-        )
+        public override readonly bool Equals(object obj)
         {
-            return (obj is not null) &&
-                   (obj is MatrixParallelTask task) &&
-                   Hi.Equals(task.Hi) &&
-                   Lo.Equals(task.Lo);
+            return (obj is not null) && (obj is MatrixParallelTask task) && Hi.Equals(task.Hi) && Lo.Equals(task.Lo);
         }
 
         public override readonly int GetHashCode()
@@ -93,18 +89,12 @@ namespace Nitload.Mathematics.Numeric.Runtime
             return Hi.GetHashCode();
         }
 
-        public static bool operator ==(
-                                    MatrixParallelTask left,
-                                    MatrixParallelTask right
-        )
+        public static bool operator ==(MatrixParallelTask left, MatrixParallelTask right)
         {
             return left.Equals(right);
         }
 
-        public static bool operator !=(
-                                    MatrixParallelTask left,
-                                    MatrixParallelTask right
-        )
+        public static bool operator !=(MatrixParallelTask left, MatrixParallelTask right)
         {
             return !(left == right);
         }
@@ -112,3 +102,4 @@ namespace Nitload.Mathematics.Numeric.Runtime
         #endregion
     }
 }
+

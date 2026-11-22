@@ -353,6 +353,7 @@ namespace Nitload.Common.HighPerformance.Memory
                     newEntry->PreviousNear = entryIdx;
                 }
                 entry->State = AllocationState.Alloc;
+                entry->FetchState = FetchState.NotFetched;
                 if (entry->Position > _totalSize) {
                     throw new OverflowException("Allocated memory address exceeds the maximum block size.");
                 }
@@ -543,6 +544,7 @@ namespace Nitload.Common.HighPerformance.Memory
                     newEntry->PreviousNear = entryIdx;
                 }
                 entry->State = AllocationState.Alloc;
+                entry->FetchState = FetchState.NotFetched;
                 if (entry->Position > _totalSize)
                 {
                     h = default;

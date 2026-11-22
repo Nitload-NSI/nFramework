@@ -60,13 +60,4 @@
     <Platform Solution="Release|x64" Project="x64" />
     <Build Solution="PerformanceDebug|*" Project="false" />
   </Project>
-  <Project Path="src/Nitload.TerminalDialogue/Nitload.TerminalDialogue.csproj">
-    <BuildType Solution="PerformanceDebug|*" Project="?" />
-    <Platform Solution="Debug|ARM64" Project="ARM64" />
-    <Platform Solution="Debug|x64" Project="x64" />
-    <Platform Solution="PerformanceDebug|*" Project="?" />
-    <Platform Solution="Release|ARM64" Project="ARM64" />
-    <Platform Solution="Release|x64" Project="x64" />
-    <Build Solution="PerformanceDebug|*" Project="false" />
-  </Project>
 </Solution>

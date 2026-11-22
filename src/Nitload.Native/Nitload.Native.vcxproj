@@ -225,7 +225,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="naming.md" />
-    <None Include="SIMDID.x86.md" />
+    <None Include="..\..\doc\SIMDID.x86.md" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

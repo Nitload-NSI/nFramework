@@ -33,9 +33,9 @@ namespace Nitload.Common.HighPerformance.Memory
             {
                 for (int i = 0; i < count; i++)
                 {
-                    if (_addressMap.TryGetWrite(as_sp[i], out ulong map_handle_adr))
+                    if (_addressMap.TryGetWrite(as_sp[i], out CacheLineMetadata* map_handle_adr))
                     {
-                        L4.CacheLineMetadata* map_handle = (L4.CacheLineMetadata*)map_handle_adr;
+                        L4.CacheLineMetadata* map_handle = map_handle_adr;
                         map_handle->IncreasePredictCount();
                         map_handle->CheckCount();
                     } else
@@ -60,8 +60,10 @@ namespace Nitload.Common.HighPerformance.Memory
                         int handle_idx = _bufferAllocator.Alloc(size);
                         L4.CacheLineMetadata* handle = _bufferAllocator.MetadataAt(handle_idx);
                         handle->IncreasePredictCount();
-                        p.Prefetch(as_sp[i], _baseAddress + handle->Position, handle->SizeMask);
-                        if (!_addressMap.TryAddOrSet(as_sp[i], (ulong)handle)) {
+
+                        // p.Prefetch(as_sp[i], _baseAddress + handle->Position, handle->SizeMask);
+                        if (!_addressMap.TryAddOrSet(as_sp[i], handle))
+                        {
                             throw new InvalidOperationException();
                         }
                         _active_line_count++;
@@ -83,14 +85,12 @@ namespace Nitload.Common.HighPerformance.Memory
             return total_count;
         }
 
-        private bool EvictOnce(
-                     ref SwissEnumerator e
-        )
+        private bool EvictOnce(ref SwissEnumerator e)
         {
             while (e.MoveNext())
             {
-                (AddressSource source, ulong cache_head_ptr) = e.Current;
-                L4.CacheLineMetadata* handle = (L4.CacheLineMetadata*)cache_head_ptr;
+                KeyValuePair* kvp = e.Current;
+                L4.CacheLineMetadata* handle = kvp->Value;
                 if (Volatile.Read(ref handle->ConsumeCount) == Volatile.Read(ref handle->PredictCount))
                 {
                     // evict
@@ -111,9 +111,7 @@ namespace Nitload.Common.HighPerformance.Memory
 
         private int _queue_sync;
 
-        internal void DropPredictor(
-                      IL4Predictor predictor
-        )
+        internal void DropPredictor(IL4Predictor predictor)
         {
             if (predictor is null) {
                 return;
@@ -155,9 +153,7 @@ namespace Nitload.Common.HighPerformance.Memory
             return cur < _enter;
         }
 
-        internal void RegistPredictor(
-                      IL4Predictor predictor
-        )
+        internal void RegistPredictor(IL4Predictor predictor)
         {
             if (predictor is null) {
                 return;
@@ -191,9 +187,7 @@ namespace Nitload.Common.HighPerformance.Memory
             }
         }
 
-        internal bool TryGetCurrentPredictor(
-                      out IL4Predictor predictor
-        )
+        internal bool TryGetCurrentPredictor(out IL4Predictor predictor)
         {
             int cur = _predict;
             if (cur >= _enter)

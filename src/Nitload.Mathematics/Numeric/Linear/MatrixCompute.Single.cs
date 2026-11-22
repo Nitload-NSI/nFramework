@@ -1,6 +1,6 @@
 // -----------------------------------------------------------------------------
 // file="MatrixCompute.Single"
-// Project: StgSharp
+// Project: ['.] nFramework
 // Copyright (c) Nitload.
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
@@ -51,7 +51,7 @@ namespace Nitload.Mathematics.Numeric
             t->Mat2 = (MatrixKernel*)rightPtr;
             t->Mat3 = (MatrixKernel*)ansPtr;
             t->ElementType = f32;
-            t->ComputeHandle = MatrixIntrinsicHandle.Add;
+            t->ComputeInstruction = MatrixIntrinsicHandle.Add;
             t->Scalar.Data<long>(0) = count;
             /**/
             SequentialOperation(t, count);

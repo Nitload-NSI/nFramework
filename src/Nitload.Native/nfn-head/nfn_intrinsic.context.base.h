@@ -1,34 +1,34 @@
 #ifndef NFN_INTRINSIC_CONTEXT_BASE
 #define NFN_INTRINSIC_CONTEXT_BASE
 
+#define SIMDID_FORMAT_MAJOR 1u
+#define SIMDID_ROOT_UNKNOWN 0x0 // cannot find root isa, error branch
+#define SIMDID_ROOT_X86_64 0x1 // support
+#define SIMDID_ROOT_AARCH64 0x2 // schedualed
+#define SIMDID_ROOT_PPC64LE 0x3 // willing, but no plan yet
+#define SIMDID_ROOT_RISCV64 0x4 // willing, but no plan yet
+#define SIMDID_ROOT_LOONGARCH 0x5 // willing, but no plan yet
 
-// -----------------------------------------------------------------------------
-// SIMDID layout helpers (see SIMDID.x86.md)
-// bits [3..0]  : Root ISA
-// bits [7..4]  : Manufacture (ISA-specific)
-// bits [15..8] : MainLevel (monotonic capability)
-// -----------------------------------------------------------------------------
-#define SIMDID_SHIFT_ROOT 0
-#define SIMDID_SHIFT_MANU 4
-#define SIMDID_SHIFT_MAIN 8
+#define SIMDID_MANU_UNKNOWN 0u
+#define SIMDID_MANU_INTEL 1u
+#define SIMDID_MANU_AMD 2u
+#define SIMDID_MANU_VIA 3u
+#define SIMDID_MANU_HYGON 4u
 
+#define SIMDID_MAIN_LVL_NONE 0u
+#define SIMDID_MAIN_LVL_SSE 1u
+#define SIMDID_MAIN_LVL_AVX2 2u
+#define SIMDID_MAIN_LVL_AVX512 3u
+#define SIMDID_MAIN_LVL_AVX10 4u
 
-#ifndef SIMDID_PACK_ROOT
-#define SIMDID_PACK_ROOT(root) (((uint64_t)(root) & 0xFULL) << SIMDID_SHIFT_ROOT)
-#define SIMDID_PACK_MANU(manu) (((uint64_t)(manu) & 0xFULL) << SIMDID_SHIFT_MANU)
-#define SIMDID_PACK_MAIN(main) (((uint64_t)(main) & 0xFFULL) << SIMDID_SHIFT_MAIN)
-#endif
-
-// Root ISA (low nibble)
-#define SIMDID_ROOT_UNKNOWN 0x0     // cannot find root isa, error branch
-#define SIMDID_ROOT_X86_64 0x1      // support
-#define SIMDID_ROOT_AARCH64 0x2     // schedualed
-#define SIMDID_ROOT_PPC64LE 0x3     // willing, but no plan yet
-#define SIMDID_ROOT_RISCV64 0x4     // willing, but no plan yet
-#define SIMDID_ROOT_LOONGARCH 0x5   // willing, but no plan yet
-
-#define SIMDID_MASK_ROOT 0xFULL
-#define SIMDID_MASK_MANU (0xFULL << SIMDID_SHIFT_MANU)
-#define SIMDID_MASK_MAIN (0xFFULL << SIMDID_SHIFT_MAIN)
+#define SIMDID_AVX 0x01u
+#define SIMDID_AVX2 0x02u
+#define SIMDID_AVX_FMA 0x04u
+#define SIMDID_AVX_F16C 0x08u
+#define SIMDID_AVX512_BASE 0x01u
+#define SIMDID_AVX512_VNNI 0x02u
+#define SIMDID_AVX10_V1 0x01u
+#define SIMDID_AVX10_V2 0x02u
+#define SIMDID_AVX10_VNNI_INT 0x10u
 
 #endif

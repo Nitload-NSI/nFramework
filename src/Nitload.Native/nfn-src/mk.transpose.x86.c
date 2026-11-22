@@ -28,13 +28,13 @@ NFN_MK_PROC_DECL_STD(float, sse, , transpose)
 NFN_MK_PROC_DECL_STD(float, avx, , transpose)
 {
         __mk_param_std(RIGHT_ANS, float);
-        register __m256 col_low = right->y[0];
+        register __m256 col_low  = right->y[0];
         register __m256 col_high = right->y[1];
 
-        register __m256 unpack_low = _mm256_unpacklo_ps(col_low, col_high);
+        register __m256 unpack_low  = _mm256_unpacklo_ps(col_low, col_high);
         register __m256 unpack_high = _mm256_unpackhi_ps(col_low, col_high);
 
-        col_low = _mm256_permute2f128_ps(unpack_low, unpack_high, 0x20);
+        col_low  = _mm256_permute2f128_ps(unpack_low, unpack_high, 0x20);
         col_high = _mm256_permute2f128_ps(unpack_low, unpack_high, 0x31);
 
         ans->y[0] = _mm256_shuffle_ps(col_high, col_low, _MM_SHUFFLE(2, 0, 2, 0));

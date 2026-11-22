@@ -1,6 +1,6 @@
 // -----------------------------------------------------------------------------
 // file="MatrixIndex"
-// Project: StgSharp
+// Project: ['.] nFramework
 // Copyright (c) Nitload.
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
@@ -9,7 +9,7 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-namespace Nitload.Mathematics.Numeric
+namespace Nitload.Mathematics.Numeric.Linear
 {
     [StructLayout(LayoutKind.Sequential)]
     public readonly struct MatrixIndex
@@ -21,7 +21,7 @@ namespace Nitload.Mathematics.Numeric
         private MatrixIndex(
                 int begin,
                 int end,
-                bool safe = false
+                bool _ = false
         )
         {
             Begin = begin;

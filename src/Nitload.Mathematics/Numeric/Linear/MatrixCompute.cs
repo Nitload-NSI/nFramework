@@ -1,6 +1,6 @@
 // -----------------------------------------------------------------------------
 // file="MatrixCompute"
-// Project: StgSharp
+// Project: ['.] nFramework
 // Copyright (c) Nitload.
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
@@ -19,7 +19,7 @@ using System.Threading.Tasks;
 
 using unsafe MkProc = delegate* unmanaged[Cdecl]<Nitload.Mathematics.Numeric.Runtime.MatrixParallelTask*, void>;
 
-namespace Nitload.Mathematics.Numeric
+namespace Nitload.Mathematics.Numeric.Linear
 {
     public static unsafe partial class MatrixCompute
     {
@@ -45,15 +45,16 @@ namespace Nitload.Mathematics.Numeric
             MatrixParallelThread[] pool;
             MkProc op = (MkProc)NumericalModule.GlobalContext.
                 mat_mk[elementType.IntrinsicNode].
-                Get(task->ComputeHandle);
+                Get(task->ComputeInstruction);
             if ((count <= 256) || !MatrixParallel.IsParallelMeaningful)
             {
                 op(task);
                 return;
             }
-            MatrixParallelWrap taskWrap = /**/ null/*MatrixParallel.ScheduleTask<BufferQueueLeftRightAns_NoNuma>(task)/**/;
-            taskWrap.LaunchParallel(SleepMode.DeepSleep);
-            taskWrap.Dispose();
+
+            // MatrixParallelWrap taskWrap = /**/ null/*MatrixParallel.ScheduleTask<BufferQueueLeftRightAns_NoNuma>(task)/**/;
+            // taskWrap.LaunchParallel(SleepMode.DeepSleep);
+            // taskWrap.Dispose();
         }
 
     }

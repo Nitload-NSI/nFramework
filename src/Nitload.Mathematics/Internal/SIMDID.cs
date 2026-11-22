@@ -16,13 +16,15 @@ using System.Threading.Tasks;
 namespace Nitload.Mathematics.Internal
 {
     [StructLayout(LayoutKind.Explicit)]
-    internal unsafe struct SIMDID
+    public unsafe struct SIMDID
     {
 
         [FieldOffset(0)] public fixed byte MaskByte[8];
         [FieldOffset(0)] public ulong Mask;
 
-        internal SIMDID(ulong data)
+        internal SIMDID(
+                 ulong data
+        )
         {
             Mask = data;
         }
@@ -32,17 +34,25 @@ namespace Nitload.Mathematics.Internal
             Unsafe.SkipInit(out this);
         }
 
-        public static bool operator !=(SIMDID left, SIMDID right)
+        public static bool operator !=(
+                                    SIMDID left,
+                                    SIMDID right
+        )
         {
             return left.Mask != right.Mask;
         }
 
-        public static bool operator ==(SIMDID left, SIMDID right)
+        public static bool operator ==(
+                                    SIMDID left,
+                                    SIMDID right
+        )
         {
             return left.Mask == right.Mask;
         }
 
-        public static explicit operator SIMDID(ulong mask)
+        public static explicit operator SIMDID(
+                                        ulong mask
+        )
         {
             return new SIMDID(mask);
         }

@@ -5,6 +5,7 @@
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
 
+using Nitload.Mathematics.Numeric.Runtime;
 using System.Runtime.CompilerServices;
 
 namespace Nitload.Mathematics.Numeric
@@ -12,35 +13,21 @@ namespace Nitload.Mathematics.Numeric
     public class NumericalModule : IStaticModule
     {
 
-        public static unsafe int DefaultSIMDAlignment
-        {
-            get
-            {
-                SIMDID id = GlobalIntrinsicMask;
-                return (id.MaskByte[0] & 0b_00001111) switch
-                {
-                    1 => id.MaskByte[1] switch
-                    {
-                        1 => 16,
-                        2 => 32,
-                        3 => 64,
-                        4 => 64,
-                        _ => 8,
-                    },
-                    _ => 8,
-                };
-            }
-        }
+        public static int DefaultSIMDAlignment { get; internal set; } = 8;
 
         public string ModuleName => "Math.Numerical";
 
-        internal static IntrinsicContext GlobalContext { get; set; } = new();
+        internal static MatrixComputeContext GlobalContext { get; set; } = new();
 
         internal static SIMDID GlobalIntrinsicMask { get; set; }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void InitializeModule(IModuleInitializeConfiguration profile)
+        public void InitializeModule(
+                    IModuleInitializeConfiguration profile
+        )
         {
+            MatrixLayoutGuard.VerifyLayouts();
+
             try
             {
                 NumericModuleInitProfile? p = profile as NumericModuleInitProfile;

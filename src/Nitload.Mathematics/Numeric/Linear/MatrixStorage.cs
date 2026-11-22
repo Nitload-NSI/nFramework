@@ -17,7 +17,7 @@ using System.Threading.Tasks;
 
 using Tlsf = global::Nitload.Common.HighPerformance.Memory.TwoLayerSegregatedFitAllocator;
 
-namespace Nitload.Mathematics.Numeric
+namespace Nitload.Mathematics.Numeric.Linear
 {
     public abstract class MatrixStorage<T> : IDisposable where T : unmanaged, INumber<T>
     {

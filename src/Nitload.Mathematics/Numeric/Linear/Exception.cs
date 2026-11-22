@@ -12,7 +12,7 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace Nitload.Mathematics.Numeric
+namespace Nitload.Mathematics.Numeric.Linear
 {
     public class MatrixDimensionMismatchException<T> : Exception where T : unmanaged, INumber<T>
     {

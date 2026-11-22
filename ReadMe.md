@@ -68,14 +68,6 @@ Native library integration:
 - **Matrix Kernels**: Optimized matrix computation routines
 - **Platform Runtime**: Native thread and platform support for Windows and Linux
 
-### Nitload.TerminalDialogue
-
-Terminal-based user interface application and components:
-
-- **Interactive Terminal**: Command-line UI components
-- **Dialogue System**: User interaction and input handling
-- **Terminal Graphics**: Text-based UI rendering
-
 > Note: `Nitload.Script` is planned as a consumer of NGRA and has not started yet. Its existing EXPRESS sources belong to the earlier implementation. `Nitload.Model` is currently an empty placeholder while its design is being reconsidered.
 
 ## Key Features

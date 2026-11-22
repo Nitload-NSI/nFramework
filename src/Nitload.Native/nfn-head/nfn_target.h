@@ -1,7 +1,6 @@
 #ifndef NFN_TARGET
 #define NFN_TARGET
 
-#include "nfn_internal.h"
 #include <stdint.h>
 
 #define NFN_OS_WINDOWS 0
@@ -86,9 +85,18 @@
 #define NFN_CLANG_TARGET_ATTR(options)
 #endif
 
+typedef struct SIMDID_x86 {
+        uint8_t root_isa, vendor_id, format_major, level;
+        uint8_t avx2, avx512, avx10, amx;
+} SIMDID_x86;
+
 typedef union SIMDID {
-        uint64_t mask;
-        char make_byte[8];
+        uint64_t   mask;
+        uint8_t    bytes[8];
+        SIMDID_x86 x86;
 } SIMDID;
+
+_Static_assert(sizeof(SIMDID_x86) == 8, "SIMDID_x86 must not contain padding");
+_Static_assert(sizeof(SIMDID) == 8, "SIMDID must be eight bytes");
 
 #endif // NFN_TARGET

@@ -1,6 +1,6 @@
 // -----------------------------------------------------------------------------
 // file="MatrixMetadata"
-// Project: StgSharp
+// Project: ['.] nFramework
 // Copyright (c) Nitload.
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
@@ -9,7 +9,7 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-namespace Nitload.Mathematics.Numeric
+namespace Nitload.Mathematics.Numeric.Linear
 {
     public enum MatrixLayout
     {
@@ -23,9 +23,12 @@ namespace Nitload.Mathematics.Numeric
     public abstract class MatrixKernelBoarder
     {
 
-        private static readonly MatrixKernelBoarder DenseSquareInstance = new DenseSquareKernelBoarder();
-        private static readonly MatrixKernelBoarder LowerTriangleInstance = new LowerTriangleKernelBoarder();
-        private static readonly MatrixKernelBoarder UpperTriangleInstance = new UpperTriangleKernelBoarder();
+        private static readonly MatrixKernelBoarder DenseSquareInstance =
+                new DenseSquareKernelBoarder();
+        private static readonly MatrixKernelBoarder LowerTriangleInstance =
+                new LowerTriangleKernelBoarder();
+        private static readonly MatrixKernelBoarder UpperTriangleInstance =
+                new UpperTriangleKernelBoarder();
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static MatrixKernelBoarder Create(
@@ -131,7 +134,7 @@ namespace Nitload.Mathematics.Numeric
                 long x = xKernel;
                 long y = yKernel;
 
-                long prefixColumns = (x * order) - ((x * (x - 1L)) / 2L);
+                long prefixColumns = (x * order) - (x * (x - 1L) / 2L);
                 return prefixColumns + (y - x);
             }
 
@@ -161,7 +164,7 @@ namespace Nitload.Mathematics.Numeric
                 long x = xKernel;
                 long y = yKernel;
 
-                long prefixColumns = (x * (x + 1L)) / 2L;
+                long prefixColumns = x * (x + 1L) / 2L;
                 return prefixColumns + y;
             }
 
@@ -184,11 +187,15 @@ namespace Nitload.Mathematics.Numeric
     public struct MatrixSize
     {
 
-        [FieldOffset(0)] public readonly int ElementColumnLength;
-        [FieldOffset(4)] public readonly int ElementRowLength;
+        [FieldOffset(0)]
+        public readonly int ElementColumnLength;
+        [FieldOffset(4)]
+        public readonly int ElementRowLength;
 
-        [FieldOffset(8)] public readonly int KernelColumnLength;
-        [FieldOffset(12)] public readonly int KernelRowLength;
+        [FieldOffset(8)]
+        public readonly int KernelColumnLength;
+        [FieldOffset(12)]
+        public readonly int KernelRowLength;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public MatrixSize(
@@ -210,11 +217,15 @@ namespace Nitload.Mathematics.Numeric
     public struct MatrixKernelEnumerator
     {
 
-        [FieldOffset(0)] public int CurrentColumn;
-        [FieldOffset(4)] public int CurrentRow;
+        [FieldOffset(0)]
+        public int CurrentColumn;
+        [FieldOffset(4)]
+        public int CurrentRow;
 
-        [FieldOffset(8)] public readonly int KernelColumnLength;
-        [FieldOffset(12)] public readonly int KernelRowLength;
+        [FieldOffset(8)]
+        public readonly int KernelColumnLength;
+        [FieldOffset(12)]
+        public readonly int KernelRowLength;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public MatrixKernelEnumerator(

@@ -18,24 +18,19 @@ namespace Nitload.Common.HighPerformance.Memory
 
         int Id { get; set; }
 
-        int PredictMission(
-            in Span<L4.AddressSource> RequiredBuffer
-        );
+        int PredictMission(in Span<L4.AddressSource> RequiredBuffer);
 
-        void Prefetch(
-             L4.AddressSource RequiredBuffer,
-             nuint allocBuffer,
-             nuint bufferSize
-        );
+        void ReturnAsyncHandle();
+
+        bool TryGetAsyncHandle();
 
     }
 
     public interface IL4Predictor<TMission> : IL4Predictor
     {
 
-        bool TryGetNextMission(
-             out TMission mission
-        );
+        bool TryGetNextMission(out TMission mission);
 
     }
 }
+

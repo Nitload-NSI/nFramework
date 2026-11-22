@@ -22,8 +22,56 @@ namespace Nitload.Common.HighPerformance.Memory
 
         }
 
+        public enum FetchState : byte
+        {
+
+            NotFetched = 0,
+            OnFetching = 1,
+            HasFetched = 2,
+
+        }
+
+        [StructLayout(LayoutKind.Explicit, Size = 24)]
+        public struct AddressSource : IEquatable<AddressSource>
+        {
+
+            [FieldOffset(8)] internal ulong SizeMask;
+
+            [FieldOffset(14)] internal ushort PackContext;
+            [FieldOffset(12)] internal ushort Reserved;
+            [FieldOffset(8)] public uint Size;
+            [FieldOffset(16)] public ulong Address;
+            [FieldOffset(0)] public ulong Description;
+
+            public readonly bool Equals(AddressSource other)
+            {
+                return this == other;
+            }
+
+            public override readonly bool Equals(object? obj)
+            {
+                return obj is AddressSource source && Equals(source);
+            }
+
+            public override readonly int GetHashCode()
+            {
+                return HashCode.Combine(Address, Description);
+            }
+
+            public static bool operator !=(AddressSource left, AddressSource right)
+            {
+                return !(left == right);
+            }
+
+            public static bool operator ==(AddressSource left, AddressSource right)
+            {
+                return left.Address == right.Address && left.Size == right.Size && left.Description == right.Description;
+            }
+
+        }
+
         [StructLayout(LayoutKind.Explicit, Size = 32, Pack = 32)]
-        private struct CacheLineMetadata
+        internal struct CacheLineMetadata
         {
 
             internal const uint MaxBufferSize = 0xFFFFFFFF - 64U;
@@ -90,44 +138,42 @@ namespace Nitload.Common.HighPerformance.Memory
             [FieldOffset(16)] public uint PredictCount;
             [FieldOffset(20)] public uint MapCount;
             [FieldOffset(24)] public uint ConsumeCount;
+            [FieldOffset(28)] internal FetchState FetchState;
 
         #endregion
         }
 
 #pragma warning disable IDE0032
-        [StructLayout(LayoutKind.Explicit, Size = 16)]
+        [StructLayout(LayoutKind.Explicit, Size = 8)]
         public unsafe struct Handle : IDisposable
         {
 
-            [FieldOffset(8)] private nuint _handle;
+            [FieldOffset(0)] internal CacheLineMetadata* _handle;
 
-            [FieldOffset(0)] private nuint _reserved;
-
-            internal Handle(
-                     nuint handle,
-                     nuint reserved
-            )
+            internal Handle(CacheLineMetadata* handle)
             {
                 _handle = handle;
-                _reserved = reserved;
             }
 
             [Obsolete("You should not create a CacheLineHandle instance outside a L4", true)]
-            public Handle() { }
+            public Handle()
+            {
+                throw new NotSupportedException($"You should not create a {nameof(Handle)} instance outside a {nameof(L4)}");
+            }
 
-            public readonly nuint Address => _handle;
+            public readonly nuint Address => _handle->Position;
 
             public void Dispose()
             {
-                if (_handle == 0) {
+                if (_handle == null) {
                     return;
                 }
-                _ = Interlocked.Increment(ref ((CacheLineMetadata*)_reserved)->ConsumeCount);
-                _handle = 0;
-                _reserved = 0;
+                _ = Interlocked.Increment(ref _handle->ConsumeCount);
+                _handle = null;
             }
 
         }
 #pragma warning restore IDE0032
     }
 }
+

@@ -9,12 +9,12 @@
 
 static int nfn_windows_get_socket_map(uint32_t **out_socket_map, DWORD *out_group_count)
 {
-        DWORD group_count = GetActiveProcessorGroupCount();
-        DWORD buffer_size = 0;
-        uint32_t *socket_map;
+        DWORD                                    group_count = GetActiveProcessorGroupCount();
+        DWORD                                    buffer_size = 0;
+        uint32_t                                *socket_map;
         SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX *information;
-        BYTE *cursor;
-        uint32_t socket_id = 0;
+        BYTE                                    *cursor;
+        uint32_t                                 socket_id = 0;
 
         if (group_count == 0)
                 return 0;
@@ -32,8 +32,8 @@ static int nfn_windows_get_socket_map(uint32_t **out_socket_map, DWORD *out_grou
         }
 
         information = (SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX *)malloc(buffer_size);
-        if (information == NULL ||
-            !GetLogicalProcessorInformationEx(RelationProcessorPackage, information, &buffer_size)) {
+        if (information == NULL || !GetLogicalProcessorInformationEx(RelationProcessorPackage,
+                                                                     information, &buffer_size)) {
                 free(information);
                 free(socket_map);
                 return 0;
@@ -46,8 +46,8 @@ static int nfn_windows_get_socket_map(uint32_t **out_socket_map, DWORD *out_grou
                 if (entry->Relationship == RelationProcessorPackage) {
                         PROCESSOR_RELATIONSHIP *package = &entry->Processor;
                         for (WORD i = 0; i < package->GroupCount; i++) {
-                                WORD group = package->GroupMask[i].Group;
-                                KAFFINITY mask = package->GroupMask[i].Mask;
+                                WORD      group = package->GroupMask[i].Group;
+                                KAFFINITY mask  = package->GroupMask[i].Mask;
                                 if (group >= group_count)
                                         continue;
                                 for (DWORD cpu = 0; cpu < 64; cpu++) {
@@ -63,7 +63,7 @@ static int nfn_windows_get_socket_map(uint32_t **out_socket_map, DWORD *out_grou
         }
 
         free(information);
-        *out_socket_map = socket_map;
+        *out_socket_map  = socket_map;
         *out_group_count = group_count;
         return 1;
 }
@@ -72,7 +72,7 @@ static int nfn_windows_get_processor_node(WORD group, BYTE cpu, USHORT *node_id)
 {
         PROCESSOR_NUMBER processor;
         memset(&processor, 0, sizeof(processor));
-        processor.Group = group;
+        processor.Group  = group;
         processor.Number = cpu;
         return GetNumaProcessorNodeEx(&processor, node_id) != 0;
 }
@@ -83,11 +83,11 @@ NFN_API void NFN_DECL nfn_set_thread_affinity(int cpu_index, int processor_group
         if (cpu_index < 0 || processor_group_id < 0) {
                 GROUP_AFFINITY current;
                 GetThreadGroupAffinity(GetCurrentThread(), &current);
-                DWORD count = GetActiveProcessorCount(current.Group);
+                DWORD          count = GetActiveProcessorCount(current.Group);
                 GROUP_AFFINITY affinity;
                 memset(&affinity, 0, sizeof(affinity));
                 affinity.Group = current.Group;
-                affinity.Mask = (count >= 64) ? ~(KAFFINITY)0 : ((KAFFINITY)1 << count) - 1;
+                affinity.Mask  = (count >= 64) ? ~(KAFFINITY)0 : ((KAFFINITY)1 << count) - 1;
                 SetThreadGroupAffinity(GetCurrentThread(), &affinity, NULL);
                 return;
         }
@@ -101,7 +101,7 @@ NFN_API void NFN_DECL nfn_set_thread_affinity(int cpu_index, int processor_group
         GROUP_AFFINITY affinity;
         memset(&affinity, 0, sizeof(affinity));
         affinity.Group = (WORD)processor_group_id;
-        affinity.Mask = (KAFFINITY)1 << cpu_index;
+        affinity.Mask  = (KAFFINITY)1 << cpu_index;
         SetThreadGroupAffinity(GetCurrentThread(), &affinity, NULL);
 }
 
@@ -129,18 +129,16 @@ NFN_API int NFN_DECL nfn_get_numa_overall(int *out_numa_count, int *count_of_eac
         return 1;
 }
 
-NFN_API int NFN_DECL nfn_get_numa_each(int numa_id,
-                                       uint32_t *processor_group_ids,
-                                       uint32_t *socket_ids,
-                                       uint32_t *cpu_indices,
+NFN_API int NFN_DECL nfn_get_numa_each(int numa_id, uint32_t *processor_group_ids,
+                                       uint32_t *socket_ids, uint32_t *cpu_indices,
                                        uint32_t *numa_node_ids)
 {
         if (numa_id < 0 || processor_group_ids == NULL || socket_ids == NULL ||
             cpu_indices == NULL || numa_node_ids == NULL)
                 return 0;
 
-        uint32_t *socket_map = NULL;
-        DWORD group_count = 0;
+        uint32_t *socket_map  = NULL;
+        DWORD     group_count = 0;
         if (!nfn_windows_get_socket_map(&socket_map, &group_count))
                 return 0;
 
@@ -158,9 +156,9 @@ NFN_API int NFN_DECL nfn_get_numa_each(int numa_id,
                                 return 0;
                         }
                         processor_group_ids[index] = (uint32_t)group;
-                        socket_ids[index] = socket_id;
-                        cpu_indices[index] = cpu;
-                        numa_node_ids[index] = node_id;
+                        socket_ids[index]          = socket_id;
+                        cpu_indices[index]         = cpu;
+                        numa_node_ids[index]       = node_id;
                         index++;
                 }
         }
@@ -168,7 +166,6 @@ NFN_API int NFN_DECL nfn_get_numa_each(int numa_id,
         free(socket_map);
         return 1;
 }
-
 
 NFN_API void *NFN_DECL nfn_numa_alloc(size_t size, int numa_id)
 {

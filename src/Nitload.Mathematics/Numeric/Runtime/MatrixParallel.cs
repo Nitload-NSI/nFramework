@@ -109,8 +109,8 @@ namespace Nitload.Mathematics.Numeric.Runtime
             });
 
             // make global simd  context
-            IntrinsicContext globalContext = new();
-            LoadIntrinsicFunction(&globalContext, globalSimd.Mask);
+            MatrixComputeContext globalContext = new();
+            NumericalModule.DefaultSIMDAlignment = LoadIntrinsicFunction(&globalContext, globalSimd.Mask);
             NumericalModule.GlobalContext = globalContext;
             NumericalModule.GlobalIntrinsicMask = globalSimd;
             ContextCount = contextMap.Count;
@@ -177,8 +177,8 @@ namespace Nitload.Mathematics.Numeric.Runtime
         [LibraryImport(Native.LibName, EntryPoint = "nfn_load_intrinsic_function")]
         [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
         [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
-        private static partial void LoadIntrinsicFunction(
-                                    IntrinsicContext* context,
+        internal static partial int LoadIntrinsicFunction(
+                                    MatrixComputeContext* context,
                                     ulong id
         );
 

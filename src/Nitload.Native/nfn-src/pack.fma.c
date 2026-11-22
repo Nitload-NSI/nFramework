@@ -22,13 +22,6 @@
 */
 
 
-NFN_MK_PROC_DECL_STD(float, sse, , fma_pack_left)
-{
-        __mk_param_std(RIGHT_ANS_SCALAR, float);
-        // for SSE branch, no need for rounding, a direct copy is sufficient as long as the buffer is large enough to hold the packed data
-        memcpy(ans, right + offset_1, sizeof(MAT_KERNEL(float)) * count_2);
-}
-
 NFN_IO_PROC_DECL_STD(float, sse, , fma_pack_left)
 {
         // __io_param_std(RIGHT_ANS_SCALAR, float);

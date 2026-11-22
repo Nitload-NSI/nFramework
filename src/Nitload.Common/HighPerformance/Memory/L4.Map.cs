@@ -25,11 +25,9 @@ namespace Nitload.Common.HighPerformance.Memory
         private int _swiss_swap_lock;
         private int _swiss_writer_lock;
 
-        public partial Handle Map(
-                              AddressSource source
-        )
+        public partial Handle Map(AddressSource source)
         {
-            ulong handle;
+            CacheLineMetadata* handle;
             int predictCount = Volatile.Read(ref _predict_count);
             if (predictCount < _low_predict)
             {
@@ -74,19 +72,16 @@ namespace Nitload.Common.HighPerformance.Memory
                 throw new InvalidOperationException($"Unexpected map request: [address source: 0x{source.Address:x16}; layout profile: {source.Description:x16}].");
             }
 
-            CacheLineMetadata* metadata = (CacheLineMetadata*)handle;
+            CacheLineMetadata* metadata = handle;
             metadata->IncreaseMapCount();
 
             nuint address = _baseAddress + metadata->Position;
             _ = Interlocked.Decrement(ref _predict_count);
 
-            return new Handle(address, (nuint)handle);
+            return new Handle(handle);
         }
 
-        private bool TryGetAddress(
-                     AddressSource source,
-                     out ulong handle
-        )
+        private bool TryGetAddress(AddressSource source, out CacheLineMetadata* handle)
         {
             while (true)
             {
@@ -113,3 +108,4 @@ namespace Nitload.Common.HighPerformance.Memory
 
     }
 }
+

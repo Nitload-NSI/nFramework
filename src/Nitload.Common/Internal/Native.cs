@@ -20,9 +20,7 @@ namespace Nitload.Common.Internal
             "Nitload.Native";
 
         internal const string LogPath =
-            "SS_error.log";
-
-        internal static IntPtr _libPtr = IntPtr.Zero;
+            "nf_error.log";
 
     }
 }

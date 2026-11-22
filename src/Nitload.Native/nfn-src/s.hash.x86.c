@@ -6,7 +6,7 @@
 
 INTERNAL int NFN_DECL city_hash_simplify_sse(byte const *str, int const length)
 {
-        uint32_t hash = length, size = length << 1;
+        uint32_t    hash = length, size = length << 1;
         byte const *end = str + size;
         byte const *ptr = str;
 
@@ -23,12 +23,12 @@ INTERNAL int NFN_DECL city_hash_simplify_sse(byte const *str, int const length)
                 }
         } else {
                 byte const *last_128 = end - 16;
-                byte const *last_32 = end - 4;
-                uint64_t hash64 = size;
+                byte const *last_32  = end - 4;
+                uint64_t    hash64   = size;
                 for (; ptr < last_128; ptr += 16) {
                         __m128i vec = _mm_loadu_si128((__m128i const *)ptr);
-                        hash64 = _mm_crc32_u64(hash64, _mm_extract_epi64(vec, 0));
-                        hash64 = _mm_crc32_u64(hash64, _mm_extract_epi64(vec, 1));
+                        hash64      = _mm_crc32_u64(hash64, _mm_extract_epi64(vec, 0));
+                        hash64      = _mm_crc32_u64(hash64, _mm_extract_epi64(vec, 1));
                 }
                 hash = _mm_crc32_u8(hash, hash64);
                 hash = _mm_crc32_u8(hash, hash64 >> 32);

@@ -184,6 +184,8 @@ namespace Nitload
                                     InitializeConfiguration config
         )
         {
+            global::Nitload.Common.HighPerformance.Memory.CommonLayoutGuard.VerifyLayouts();
+
             // Initialize time provider and start providing time
             MainTimeProvider.StartProvidingTime(config.TimingConfig);
             DefaultLog.InternalAppendLog("\n\n\n");
@@ -192,12 +194,6 @@ namespace Nitload
             MainThreadID = System.Environment.CurrentManagedThreadId;
 
             /**/
-            Dialogue.NeedShowWhenStartup = false;
-            Dialogue.LoadDialogue();
-            if (Dialogue.NeedShowWhenStartup) {
-                Dialogue.CreateDialogueProcessIfNotExist();
-            }
-
             Numa.Initialize();
             /**/
         }

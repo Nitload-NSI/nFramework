@@ -7,7 +7,7 @@
 
 using Nitload.Common.HighPerformance.Memory;
 using System.Runtime.CompilerServices;
-
+using System.Runtime.Intrinsics.Arm;
 using TLSF = Nitload.Common.HighPerformance.Memory.TwoLayerSegregatedFitAllocator;
 
 namespace Nitload.Mathematics.Numeric.Runtime
@@ -20,36 +20,25 @@ namespace Nitload.Mathematics.Numeric.Runtime
 
     }
 
-    internal abstract unsafe class MatrixParallelScheduler(
-                                   TLSF.Handle handle,
-                                   int capacity
-    ) : IL4Predictor<MatrixParallelTask>, IDisposable
+    internal abstract unsafe class MatrixParallelScheduler(TLSF.Handle handle, int capacity) : IL4Predictor<MatrixParallelTask>, IDisposable
     {
 
-        private readonly MatrixParallelTask* _currentPack = (MatrixParallelTask*)(nuint)handle.Address;
+        private readonly MatrixParallelTask* _currentPack = (MatrixParallelTask*)(ulong)handle.Address;
 
         private bool disposedValue;
         private int _consumeCursor;
         private int _predictCursor;
         private int _pubCursor;
 
+        private int _syncCursor;
+
         public int Id { get; set; }
 
         protected bool IsFullyPredicted { get; set; }
 
-        public abstract int PredictMission(
-                            in Span<L4.AddressSource> RequiredBuffer
-        );
+        public abstract int PredictMission(in Span<L4.AddressSource> RequiredBuffer);
 
-        public abstract void Prefetch(
-                             L4.AddressSource RequiredBuffer,
-                             nuint allocBuffer,
-                             nuint bufferSize
-        );
-
-        public bool TryGetNextMission(
-                    out MatrixParallelTask mission
-        )
+        public bool TryGetNextMission(out MatrixParallelTask mission)
         {
             if (Volatile.Read(ref _pubCursor) <= Volatile.Read(ref _consumeCursor))
             {
@@ -67,7 +56,7 @@ namespace Nitload.Mathematics.Numeric.Runtime
         /// <returns>
         ///
         /// </returns>
-        protected MatrixParallelTask* GetCurrentPack()
+        protected MatrixParallelTask* GetCurrentMission()
         {
             while (Volatile.Read(ref _predictCursor) - Volatile.Read(ref _consumeCursor) >= capacity) {
                 Thread.Sleep(1);
@@ -81,9 +70,24 @@ namespace Nitload.Mathematics.Numeric.Runtime
             return ptr;
         }
 
-        protected abstract void InitTaskDescription(
-                                MatrixParallelTask* task
-        );
+        protected abstract void InitTaskDescription(MatrixParallelTask* task);
+
+        #region sync handle
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void ReturnAsyncHandle()
+        {
+            _ = Interlocked.CompareExchange(ref _syncCursor, 0, 1);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool TryGetAsyncHandle()
+        {
+            return Interlocked.CompareExchange(ref _syncCursor, 1, 0) == 0;
+        }
+
+            #endregion
+
 
         #region dispose
 
@@ -98,9 +102,7 @@ namespace Nitload.Mathematics.Numeric.Runtime
             GC.SuppressFinalize(this);
         }
 
-        protected virtual void Dispose(
-                               bool disposing
-        )
+        protected virtual void Dispose(bool disposing)
         {
             if (!disposedValue)
             {

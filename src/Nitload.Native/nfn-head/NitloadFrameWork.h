@@ -20,11 +20,11 @@
 #endif
 
 NFN_API void NFN_DECL   nfn_load_glfw_functions(GLFWFunctionTable *table);
-NFN_API void NFN_DECL   nfn_load_intrinsic_function(void *intrinsic_context, uint64_t id);
-NFN_API SIMDID NFN_DECL nfn_get_simd_level_global();
+NFN_API int NFN_DECL    nfn_load_intrinsic_function(void *intrinsic_context, uint64_t id);
+NFN_API SIMDID NFN_DECL nfn_get_simd_level_global(void);
 /* Per-core variant: always re-executes CPUID, never caches.
  * Must be called on the target core (after affinity is set). */
-NFN_API SIMDID NFN_DECL nfn_get_simd_level_local();
+NFN_API SIMDID NFN_DECL nfn_get_simd_level_local(void);
 NFN_API SIMDID NFN_DECL nfn_get_unite_simd(SIMDID left, SIMDID right);
 NFN_API int NFN_DECL    nfn_compare_simd(SIMDID left, SIMDID right);
 NFN_API void NFN_DECL   nfn_set_thread_affinity(int cpu_index, int processor_group_id);

@@ -17,12 +17,17 @@ namespace Nitload.Common.HighPerformance.Memory
         private bool _started;
         private volatile bool _stopRequested;
         private volatile L4AwareThreadState _state;
+        private readonly Lock _lifeCycleLock = new();
         private readonly ManualResetEventSlim _workSignal = new(false);
-        private readonly object _lifeCycleLock = new();
 
         protected L4AwareThread()
         {
             ManagedThread = new Thread(Work);
+        }
+
+        protected L4AwareThread(int stackSize)
+        {
+            ManagedThread = new Thread(Work, stackSize);
         }
 
         public NumaNode? BindedNumaNode { get; private set; }
@@ -49,16 +54,12 @@ namespace Nitload.Common.HighPerformance.Memory
             GC.SuppressFinalize(this);
         }
 
-        public bool Equals(
-                    L4AwareThread? other
-        )
+        public bool Equals(L4AwareThread? other)
         {
             return (other is not null) && ReferenceEquals(this, other);
         }
 
-        public override bool Equals(
-                             object? obj
-        )
+        public override bool Equals(object? obj)
         {
             return obj is L4AwareThread other && Equals(other);
         }
@@ -68,11 +69,7 @@ namespace Nitload.Common.HighPerformance.Memory
             return RuntimeHelpers.GetHashCode(this);
         }
 
-        public void Initialize(
-                    NumaNode node,
-                    LogicalCore bindedLogicalCore,
-                    L4? bindedL4 = null
-        )
+        public void Initialize(NumaNode node, LogicalCore bindedLogicalCore, L4? bindedL4 = null)
         {
             ArgumentNullException.ThrowIfNull(node);
             if (node.NumaNodeId != bindedLogicalCore.NumaNodeId) {
@@ -137,9 +134,7 @@ namespace Nitload.Common.HighPerformance.Memory
             return !_stopRequested;
         }
 
-        private void Dispose(
-                     bool disposing
-        )
+        private void Dispose(bool disposing)
         {
             if (!disposing) {
                 return;
@@ -220,3 +215,4 @@ namespace Nitload.Common.HighPerformance.Memory
 #pragma warning restore CA1008
     }
 }
+

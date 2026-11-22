@@ -14,11 +14,11 @@ NFN_MK_PROC_DECL_STD(float, sse, , try_plu)
         __mk_param_std(LEFT_RIGHT_ANS_SCALAR, float);
 
         /* Aliases */
-        MAT_KERNEL(float) *upper = left; /* U */
-        MAT_KERNEL(float) *lower = right; /* L (unit diag) */
+        MAT_KERNEL(float) *upper  = left; /* U */
+        MAT_KERNEL(float) *lower  = right; /* L (unit diag) */
         MAT_KERNEL(float) *source = ans; /* A */
-        unsigned char *pivot = (unsigned char *)&scalar.i64[0]; /* length = 4 */
-        int *success = (int *)&scalar.i64[1];
+        unsigned char *pivot      = (unsigned char *)&scalar.i64[0]; /* length = 4 */
+        int           *success    = (int *)&scalar.i64[1];
 
         /* Init permutation and outputs */
         pivot[0] = 0;
@@ -41,13 +41,13 @@ NFN_MK_PROC_DECL_STD(float, sse, , try_plu)
 
         for (int k = 0; k < 4; ++k) {
                 /* Pivot search on column k, rows k..3 */
-                int p = k;
+                int   p      = k;
                 float maxabs = fabsf(a.m[k][p]);
                 for (int r = k + 1; r < 4; ++r) {
                         float v = fabsf(a.m[k][r]);
                         if (v > maxabs) {
                                 maxabs = v;
-                                p = r;
+                                p      = r;
                         }
                 }
 
@@ -65,15 +65,15 @@ NFN_MK_PROC_DECL_STD(float, sse, , try_plu)
                                 a.m[c][p] = tmp;
                         }
                         unsigned char tmpi = pivot[k];
-                        pivot[k] = pivot[p];
-                        pivot[p] = tmpi;
+                        pivot[k]           = pivot[p];
+                        pivot[p]           = tmpi;
                 }
 
                 float pivot_val = a.m[k][k];
 
                 /* Eliminate below pivot: store multipliers in L column k */
                 for (int r = k + 1; r < 4; ++r) {
-                        float factor = a.m[k][r] / pivot_val;
+                        float factor   = a.m[k][r] / pivot_val;
                         lower->m[k][r] = factor;
                         for (int c = k; c < 4; ++c) {
                                 a.m[c][r] -= factor * a.m[c][k];
@@ -98,17 +98,17 @@ NFN_MK_PROC_DECL_STD(float, sse, , try_plu)
         do {                                                                 \
                 __m128 _p = _mm_mul_ps((a), (b)); /* p0 p1 p2 p3 */          \
                 __m128 _t = _mm_shuffle_ps(_p, _p, _MM_SHUFFLE(2, 3, 0, 1)); \
-                _p = _mm_add_ps(_p, _t);                                     \
-                _t = _mm_movehl_ps(_t, _p);                                  \
-                ans = _mm_cvtss_f32(_mm_add_ss(_p, _t));                     \
+                _p        = _mm_add_ps(_p, _t);                              \
+                _t        = _mm_movehl_ps(_t, _p);                           \
+                ans       = _mm_cvtss_f32(_mm_add_ss(_p, _t));               \
         } while (0)
 
-#define FIND_MAX_F32_SSE(a, b)                                      \
-        do {                                                        \
-                __m128 _t = _mm_movehl_ps(a, a);                    \
-                a = _mm_max_ps(a, _t);                              \
-                _t = _mm_shuffle_ps(a, a, _MM_SHUFFLE(2, 3, 0, 1)); \
-                b = _mm_max_ps(a, _t);                              \
+#define FIND_MAX_F32_SSE(a, b)                                             \
+        do {                                                               \
+                __m128 _t = _mm_movehl_ps(a, a);                           \
+                a         = _mm_max_ps(a, _t);                             \
+                _t        = _mm_shuffle_ps(a, a, _MM_SHUFFLE(2, 3, 0, 1)); \
+                b         = _mm_max_ps(a, _t);                             \
         } while (0)
 
 /*
@@ -143,12 +143,12 @@ NFN_MK_PROC_DECL_STD(float, sse, , quality)
         register __m128 col_shuff_1 = _mm_shuffle_ps(col1, col1, _MM_SHUFFLE(0, 3, 2, 1));
         register __m128 col_shuff_2 = _mm_shuffle_ps(col2, col2, _MM_SHUFFLE(1, 0, 3, 2));
         register __m128 col_shuff_3 = _mm_shuffle_ps(col3, col3, _MM_SHUFFLE(2, 1, 0, 3));
-        register __m128 min = _mm_min_ps(col0, col_shuff_1);
-        register __m128 min0 = _mm_min_ps(col_shuff_2, col_shuff_3);
-        min = _mm_min_ps(min, min0);
+        register __m128 min         = _mm_min_ps(col0, col_shuff_1);
+        register __m128 min0        = _mm_min_ps(col_shuff_2, col_shuff_3);
+        min                         = _mm_min_ps(min, min0);
 
         float quality = _mm_cvtss_f32(_mm_div_ps(min, _mm_add_ps(max, tiny)));
-        ans->m[0][0] = quality;
+        ans->m[0][0]  = quality;
         if (quality < quality_threshold) {
                 return;
         }

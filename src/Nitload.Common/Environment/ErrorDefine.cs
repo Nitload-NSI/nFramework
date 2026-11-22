@@ -11,17 +11,4 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace Nitload
-{
-    public class UniformEmptyReferenceException : Exception
-    {
-
-        public UniformEmptyReferenceException(
-               string program,
-               string name
-        )
-            : base(
-            $"Location -1 returned when trying to find uniform {name} in shader program {program}") { }
-
-    }
-}
+namespace Nitload { }

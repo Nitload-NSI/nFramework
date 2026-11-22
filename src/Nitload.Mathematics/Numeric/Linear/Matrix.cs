@@ -1,12 +1,12 @@
 // -----------------------------------------------------------------------------
 // file="Matrix"
-// Project: StgSharp
+// Project: ['.] nFramework
 // Copyright (c) Nitload.
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
 
 using Nitload.Mathematics;
-using Nitload.Mathematics.Numeric;
+using Nitload.Mathematics.Numeric.Linear;
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -51,10 +51,7 @@ namespace Nitload.Mathematics.Numeric
                     throw new ArgumentOutOfRangeException($"Index [{x},{y}] is out of matrix index range.");
                 }
                 long offset = GetElementOffset(x, y);
-                if (offset < 0) {
-                    return T.Zero;
-                }
-                return ((T*)Buffer)[offset];
+                return offset < 0 ? T.Zero : ((T*)Buffer)[offset];
             }
             set
             {
@@ -87,9 +84,9 @@ namespace Nitload.Mathematics.Numeric
         /// <exception cref="NotImplementedException">
         ///
         /// </exception>
-        public unsafe Matrix<T> this[
-                                ReadOnlySpan<MatrixIndex> column,
-                                ReadOnlySpan<MatrixIndex> row
+        public Matrix<T> this[
+                         ReadOnlySpan<MatrixIndex> column,
+                         ReadOnlySpan<MatrixIndex> row
         ]
         {
             get => throw new NotImplementedException();

@@ -17,14 +17,14 @@ namespace Nitload.Common.HighPerformance.Memory
     public sealed unsafe partial class L4
     {
 
-        private const int BucketCapacity = 16;
-        private const int GroupCount = 1 << GroupCountLog;
-        private const int GroupCountLog = 10;
-        private const int IdealCount = GroupCount * BucketCapacity;//16384
+        private const int IdealCount = WindowSize * WindowCount; //16384
         private const int OffsetOfBucket = IdealCount;
+        private const int WindowCount = 1 << WindowCountLog;
+        private const int WindowCountLog = 10;
+        private const int WindowSize = 16;
 
         private static readonly int TableBufferSize =
-            IdealCount + (GroupCount * Unsafe.SizeOf<SwissBucket>());
+            IdealCount + (IdealCount * Unsafe.SizeOf<KeyValuePair>());
         internal static readonly int BufferSize = TableBufferSize * 2;
 
         private enum SwissControl : byte
@@ -35,51 +35,16 @@ namespace Nitload.Common.HighPerformance.Memory
 
         }
 
-        [StructLayout(LayoutKind.Sequential)]
-        public struct AddressSource : IEquatable<AddressSource>
+        [StructLayout(LayoutKind.Explicit)]
+        internal struct KeyValuePair
         {
 
-            public uint Description;
-            public uint Size;
-            public ulong Address;
+            [FieldOffset(24)]public CacheLineMetadata* Value;
 
-            public readonly bool Equals(
-                                 AddressSource other
-            )
-            {
-                return this == other;
-            }
-
-            public override readonly bool Equals(
-                                          object? obj
-            )
-            {
-                return obj is AddressSource source && Equals(source);
-            }
-
-            public override readonly int GetHashCode()
-            {
-                return HashCode.Combine(Address, Description);
-            }
-
-            public static bool operator !=(
-                                        AddressSource left,
-                                        AddressSource right
-            )
-            {
-                return !(left == right);
-            }
-
-            public static bool operator ==(
-                                        AddressSource left,
-                                        AddressSource right
-            )
-            {
-                return left.Address == right.Address && left.Description == right.Description;
-            }
+            [FieldOffset(0)]public AddressSource Key;
 
         }
-
+        /*
         [InlineArray(BucketCapacity)]
         internal struct KeyArray
         {
@@ -95,38 +60,35 @@ namespace Nitload.Common.HighPerformance.Memory
             public fixed ulong Values[BucketCapacity];
 
         }
+        /**/
 
-        internal unsafe struct SwissEnumerator(
-                               byte* buffer,
-                               int begins_at = 0
-        )
+        internal unsafe struct SwissEnumerator(byte* buffer, int begins_at = 0)
         {
 
-            private readonly SwissBucket* _buckets = (SwissBucket*)(buffer + IdealCount);
+            private readonly KeyValuePair* _buckets = (KeyValuePair*)(buffer + IdealCount);
             private readonly Vector128<byte>* _control_bytes = (Vector128<byte>*)buffer;
             private bool _group_loaded = false;
-            private int _current_group = (begins_at / BucketCapacity) & (GroupCount - 1);
+            private int _current_group = (begins_at / 16) & (WindowCount - 1);
             private int _current_mask = 0;
             private int _current_offset = 0;
             private int _visited_group = 0;
 
-            public (AddressSource key, ulong value) Current
+            public KeyValuePair* Current
             {
                 get
                 {
-                    SwissBucket* bucket = &_buckets[_current_group];
-                    AddressSource key = bucket->Keys[_current_offset];
-                    ulong value = bucket->Values[_current_offset];
-                    return (key, value);
+                    KeyValuePair* bucket = &_buckets[_current_group * WindowSize + CurrentOffset];
+                    return bucket;
                 }
             }
 
-            public readonly int CurrentOffset => (_current_group * BucketCapacity) + _current_offset;
+            public readonly int CurrentOffset => (_current_group * WindowSize) + _current_offset;
 
             public bool MoveNext()
             {
-                while (_visited_group < GroupCount)
+                while (_visited_group < WindowCount)
                 {
+                    // load a window
                     if (!_group_loaded)
                     {
                         if (Sse42.IsSupported)
@@ -139,6 +101,7 @@ namespace Nitload.Common.HighPerformance.Memory
                         _group_loaded = true;
                     }
 
+                    // load the first occupied slot in the window
                     if (_current_mask != 0)
                     {
                         _current_offset = BitOperations.TrailingZeroCount(_current_mask);
@@ -146,7 +109,8 @@ namespace Nitload.Common.HighPerformance.Memory
                         return true;
                     }
 
-                    _current_group = (_current_group + 1) & (GroupCount - 1);
+                    // move to the next window
+                    _current_group = (_current_group + 1) & (WindowCount - 1);
                     _visited_group++;
                     _group_loaded = false;
                 }
@@ -162,9 +126,7 @@ namespace Nitload.Common.HighPerformance.Memory
             private int _delete_count;
             private ulong _published_buffer;
 
-            private SwissTable(
-                    byte* buffers
-            )
+            private SwissTable(byte* buffers)
             {
                 _published_buffer = (ulong)buffers;
                 _buffer_write = buffers + TableBufferSize;
@@ -183,9 +145,7 @@ namespace Nitload.Common.HighPerformance.Memory
             }
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public void RemoveAtOffset(
-                        int offset
-            )
+            public void RemoveAtOffset(int offset)
             {
                 _buffer_write[offset] = (byte)SwissControl.Deleted;
                 _delete_count++;
@@ -204,10 +164,7 @@ namespace Nitload.Common.HighPerformance.Memory
             /// <summary>
             ///   Writes to the inactive buffer. The caller must serialize all writes.
             /// </summary>
-            public bool TryAddOrSet(
-                        AddressSource key,
-                        ulong value
-            )
+            public bool TryAddOrSet(AddressSource key, CacheLineMetadata* value)
             {
                 if (Sse42.IsSupported) {
                     return SwissWriterX86.TryAddOrSet(_buffer_write, key, value, ref _delete_count);
@@ -219,10 +176,7 @@ namespace Nitload.Common.HighPerformance.Memory
             /// <summary>
             ///   Reads the published buffer. The caller must prevent swaps until all reads finish.
             /// </summary>
-            public bool TryGet(
-                        AddressSource key,
-                        out ulong value
-            )
+            public bool TryGet(AddressSource key, out CacheLineMetadata* value)
             {
                 byte* publishedBuffer = (byte*)Volatile.Read(ref _published_buffer);
                 if (Sse42.IsSupported) {
@@ -236,10 +190,7 @@ namespace Nitload.Common.HighPerformance.Memory
             ///   Reads the inactive write buffer. The caller must serialize this query with all
             ///   writes.
             /// </summary>
-            public readonly bool TryGetWrite(
-                                 AddressSource key,
-                                 out ulong value
-            )
+            public readonly bool TryGetWrite(AddressSource key, out CacheLineMetadata* value)
             {
                 if (Sse42.IsSupported) {
                     return SwissReaderX86.TryGet(_buffer_write, key, out value);
@@ -263,9 +214,8 @@ namespace Nitload.Common.HighPerformance.Memory
                     {
                         while (e.MoveNext())
                         {
-                            (AddressSource key, ulong value) = e.Current;
-                            if (!SwissWriterX86.TryAddOrSet(_buffer_write, key, value,
-                                                            ref _delete_count)) {
+                            KeyValuePair* kvp = e.Current;
+                            if (!SwissWriterX86.TryAddOrSet(_buffer_write, kvp->Key, kvp->Value, ref _delete_count)) {
                                 throw new InvalidOperationException("The Swiss table could not fit all active entries during rehash.");
                             }
                         }
@@ -283,40 +233,30 @@ namespace Nitload.Common.HighPerformance.Memory
             }
 
             // Removes from the inactive buffer. The caller must serialize all writes.
-            public bool TryRemove(
-                        AddressSource key,
-                        out ulong value
-            )
+            public bool TryRemove(AddressSource key, out CacheLineMetadata* value)
             {
                 if (Sse42.IsSupported)
                 {
-                    return SwissWriterX86.TryRemove(_buffer_write, key, out value,
-                                                    ref _delete_count);
+                    return SwissWriterX86.TryRemove(_buffer_write, key, out value, ref _delete_count);
                 } else
                 {
                     throw new NotImplementedException("The Swiss backend is not implemented for this ISA.");
                 }
             }
 
-            internal static SwissTable Create(
-                                       byte* buffers
-            )
+            internal static SwissTable Create(byte* buffers)
             {
                 ArgumentNullException.ThrowIfNull(buffers);
                 return new SwissTable(buffers);
             }
 
             // Enumerates the write buffer; the caller must serialize writers and prevent swaps.
-            internal readonly SwissEnumerator GetWriteBufferEnumerator(
-                                              int begins_at = 0
-            )
+            internal readonly SwissEnumerator GetWriteBufferEnumerator(int begins_at = 0)
             {
                 return new SwissEnumerator(_buffer_write, begins_at);
             }
 
-            private static void InitializeBuffer(
-                                byte* buffer
-            )
+            private static void InitializeBuffer(byte* buffer)
             {
                 Unsafe.InitBlock(buffer, (byte)SwissControl.Empty, IdealCount);
             }
@@ -325,3 +265,4 @@ namespace Nitload.Common.HighPerformance.Memory
 
     }
 }
+
