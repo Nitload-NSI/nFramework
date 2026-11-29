@@ -65,6 +65,11 @@ namespace Nitload.Common.HighPerformance.Memory
                               AddressSource source
         );
 
+        internal nuint GetAddress(Handle handle)
+        {
+            return _baseAddress + handle.Offset;
+        }
+
         internal void Collect()
         {
             ObjectDisposedException.ThrowIf(_disposed, this);

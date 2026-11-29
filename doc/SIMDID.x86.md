@@ -66,8 +66,9 @@ Current architecture identifiers:
 | 1 | x86-64 |
 | 2 | AArch64 |
 | 3 | PPC64LE |
-| 4 | RISC-V |
+| 4 | RISC-V 64-bit |
 | 5 | LoongArch |
+| 6 | s390x (IBM z/Architecture) |
 
 Other values are currently unassigned.
 
@@ -395,9 +396,9 @@ Example:
 static inline int supports_avx2_fma(SIMDID host)
 {
     const uint8_t required =
-        SIMDID_AVX |
-        SIMDID_AVX2 |
-        SIMDID_AVX_FMA;
+        SIMDID_X86_AVX |
+        SIMDID_X86_AVX2 |
+        SIMDID_X86_AVX_FMA;
 
     if (host.x86.format_major != SIMDID_FORMAT_MAJOR ||
         host.x86.root_isa != SIMDID_ROOT_X86_64)

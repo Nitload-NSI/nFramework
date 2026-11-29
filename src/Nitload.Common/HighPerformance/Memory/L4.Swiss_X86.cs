@@ -25,7 +25,7 @@ namespace Nitload.Common.HighPerformance.Memory
             {
                 ulong hash = CrcMagic;
                 hash = Sse42.X64.Crc32(hash, key.Address);
-                hash = Sse42.X64.Crc32(hash, key.SizeMask);
+                hash = Sse42.X64.Crc32(hash, key.SizeAndPackInstruction);
                 hash = Sse42.X64.Crc32(hash, key.Description);
                 return (uint)hash;
             }

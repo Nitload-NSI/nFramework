@@ -18,7 +18,10 @@ namespace Nitload.Mathematics.Numeric.Runtime
 
         public static SimdComparer Instance { get; } = new();
 
-        public int Compare(MatrixParallelThread? x, MatrixParallelThread? y)
+        public int Compare(
+                   MatrixParallelThread? x,
+                   MatrixParallelThread? y
+        )
         {
             if (x is null && y is null) {
                 return 0;
@@ -31,15 +34,18 @@ namespace Nitload.Mathematics.Numeric.Runtime
             }
 
             return CompareSIMDID(
-                x.Simd,
-                y.Simd
+                x.SimdAbility,
+                y.SimdAbility
             );
         }
 
         [LibraryImport(Native.LibName, EntryPoint = "nfn_compare_simd")]
         [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
         [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
-        private static partial int CompareSIMDID(SIMDID left, SIMDID right);
+        private static partial int CompareSIMDID(
+                                   SIMDID left,
+                                   SIMDID right
+        );
 
     }
 }

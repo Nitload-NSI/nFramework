@@ -50,6 +50,11 @@ namespace Nitload.Common.HighPerformance.Memory
 
         public int ActiveThreadCount { get; private set; }
 
+        internal void StartWorkers()
+        {
+            ForeachThread(static thread => thread.Start());
+        }
+
         public void Dispose()
         {
             Dispose(disposing:true);
@@ -178,7 +183,6 @@ namespace Nitload.Common.HighPerformance.Memory
                 memory.Add(id, new(id, l4_size, align, maxCacheLineSize));
             }
             _memory = memory.ToFrozenDictionary();
-            ActiveThreadCount = _allThreads.Length;
         }
 
         internal void MakeThreads(Func<TThread> threadFactory)
@@ -200,6 +204,7 @@ namespace Nitload.Common.HighPerformance.Memory
             }
             _threadsInNuma = threads.ToFrozenDictionary();
             _allThreads = [.. allThreads];
+            ActiveThreadCount = _allThreads.Length;
         }
 
         protected virtual void Dispose(bool disposing)

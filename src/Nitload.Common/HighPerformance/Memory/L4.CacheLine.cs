@@ -6,7 +6,6 @@
 // -----------------------------------------------------------------------------
 
 using System.Runtime.InteropServices;
-using System.Xml.Serialization;
 
 namespace Nitload.Common.HighPerformance.Memory
 {
@@ -35,37 +34,48 @@ namespace Nitload.Common.HighPerformance.Memory
         public struct AddressSource : IEquatable<AddressSource>
         {
 
-            [FieldOffset(8)] internal ulong SizeMask;
+            [FieldOffset(8)] internal ulong SizeAndPackInstruction;
 
-            [FieldOffset(14)] internal ushort PackContext;
-            [FieldOffset(12)] internal ushort Reserved;
+            [FieldOffset(12)] public uint PackInstruction;
             [FieldOffset(8)] public uint Size;
             [FieldOffset(16)] public ulong Address;
             [FieldOffset(0)] public ulong Description;
 
-            public readonly bool Equals(AddressSource other)
+            public readonly bool Equals(
+                                 AddressSource other
+            )
             {
                 return this == other;
             }
 
-            public override readonly bool Equals(object? obj)
+            public override readonly bool Equals(
+                                          object? obj
+            )
             {
                 return obj is AddressSource source && Equals(source);
             }
 
             public override readonly int GetHashCode()
             {
-                return HashCode.Combine(Address, Description);
+                return HashCode.Combine(Address, SizeAndPackInstruction, Description);
             }
 
-            public static bool operator !=(AddressSource left, AddressSource right)
+            public static bool operator !=(
+                                        AddressSource left,
+                                        AddressSource right
+            )
             {
                 return !(left == right);
             }
 
-            public static bool operator ==(AddressSource left, AddressSource right)
+            public static bool operator ==(
+                                        AddressSource left,
+                                        AddressSource right
+            )
             {
-                return left.Address == right.Address && left.Size == right.Size && left.Description == right.Description;
+                return left.Address == right.Address &&
+                       left.SizeAndPackInstruction == right.SizeAndPackInstruction &&
+                       left.Description == right.Description;
             }
 
         }
@@ -150,7 +160,9 @@ namespace Nitload.Common.HighPerformance.Memory
 
             [FieldOffset(0)] internal CacheLineMetadata* _handle;
 
-            internal Handle(CacheLineMetadata* handle)
+            internal Handle(
+                     CacheLineMetadata* handle
+            )
             {
                 _handle = handle;
             }
@@ -161,7 +173,9 @@ namespace Nitload.Common.HighPerformance.Memory
                 throw new NotSupportedException($"You should not create a {nameof(Handle)} instance outside a {nameof(L4)}");
             }
 
-            public readonly nuint Address => _handle->Position;
+            public readonly nuint Offset => _handle->Position;
+
+            public readonly uint Size => _handle->SizeMask;
 
             public void Dispose()
             {

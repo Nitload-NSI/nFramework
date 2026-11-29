@@ -24,18 +24,18 @@
 
 NFN_IO_PROC_DECL_STD(float, sse, , fma_pack_left)
 {
-        // __io_param_std(RIGHT_ANS_SCALAR, float);
-        void* src_ptr = external_mem->ptr;
-        void* dst_ptr = internal_mem->ptr;
+        (void)destination_size;
+        void* src_ptr = (void *)(uintptr_t)external_mem->address;
         uint32_t size = external_mem->size;
 
-        memcpy(dst_ptr, src_ptr, size);
+        memcpy(destination, src_ptr, size);
 }
 
 NFN_IO_PROC_DECL_STD(float, avx,  , fma_pack_left)
 {
-        MAT_KERNEL(float)* src_ptr = external_mem->ptr;
-        MAT_KERNEL(float)* dst_ptr = internal_mem->ptr;
+        (void)destination_size;
+        MAT_KERNEL(float)* src_ptr = (MAT_KERNEL(float) *)(uintptr_t)external_mem->address;
+        MAT_KERNEL(float)* dst_ptr = destination;
         uint32_t size = external_mem->size;
         uint32_t count = size / sizeof(MAT_KERNEL(float));
 

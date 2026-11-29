@@ -32,6 +32,8 @@ namespace Nitload.Mathematics.Numeric.Runtime
         internal L4.AddressSource Source;
         [FieldOffset(8)]
         public uint Size;
+        [FieldOffset(12)]
+        public MatrixSimdInstruction PackInstruction;
         [FieldOffset(16)]
         public ulong SourceAddress;
         [FieldOffset(16)]

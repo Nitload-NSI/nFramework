@@ -5,9 +5,9 @@
 #include "NitloadFrameWork.h"
 #include "nfn_intrinsic.context.x86.h"
 
-#define AVX_FLAGS (SIMDID_AVX | SIMDID_AVX2 | SIMDID_AVX_FMA | SIMDID_AVX_F16C)
-#define AVX512_FLAGS (SIMDID_AVX512_BASE | SIMDID_AVX512_VNNI)
-#define AVX10_FLAGS (SIMDID_AVX10_V1 | SIMDID_AVX10_V2 | SIMDID_AVX10_VNNI_INT)
+#define AVX_FLAGS (SIMDID_X86_AVX | SIMDID_X86_AVX2 | SIMDID_X86_AVX_FMA | SIMDID_X86_AVX_F16C)
+#define AVX512_FLAGS (SIMDID_X86_AVX512_BASE | SIMDID_X86_AVX512_VNNI)
+#define AVX10_FLAGS (SIMDID_X86_AVX10_V1 | SIMDID_X86_AVX10_V2 | SIMDID_X86_AVX10_VNNI_INT)
 
 NFN_API SIMDID NFN_DECL nfn_get_unite_simd(SIMDID left, SIMDID right)
 {
@@ -41,10 +41,10 @@ NFN_API int NFN_DECL nfn_compare_simd(SIMDID left, SIMDID right)
                 return left_valid - right_valid;
         if (left.x86.level != right.x86.level)
                 return left.x86.level > right.x86.level ? 1 : -1;
-        int order =
-                compare_flags(left.x86.avx10, right.x86.avx10, SIMDID_AVX10_V1 | SIMDID_AVX10_V2);
+        int order = compare_flags(left.x86.avx10, right.x86.avx10,
+                                  SIMDID_X86_AVX10_V1 | SIMDID_X86_AVX10_V2);
         if (!order)
-                order = compare_flags(left.x86.avx10, right.x86.avx10, SIMDID_AVX10_VNNI_INT);
+                order = compare_flags(left.x86.avx10, right.x86.avx10, SIMDID_X86_AVX10_VNNI_INT);
         if (!order)
                 order = compare_flags(left.x86.avx512, right.x86.avx512, AVX512_FLAGS);
         if (!order)

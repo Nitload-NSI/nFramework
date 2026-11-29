@@ -84,13 +84,13 @@ NFN_API SIMDID NFN_DECL nfn_get_simd_level_local(void)
         const int is_via = is_centaur || is_zhaoxin;
 
         if (is_intel) {
-                simdid.x86.vendor_id = SIMDID_MANU_INTEL;
+                simdid.x86.vendor_id = SIMDID_X86_MANU_INTEL;
         } else if (is_amd) {
-                simdid.x86.vendor_id = SIMDID_MANU_AMD;
+                simdid.x86.vendor_id = SIMDID_X86_MANU_AMD;
         } else if (is_hygon) {
-                simdid.x86.vendor_id = SIMDID_MANU_HYGON;
+                simdid.x86.vendor_id = SIMDID_X86_MANU_HYGON;
         } else if (is_via) {
-                simdid.x86.vendor_id = SIMDID_MANU_VIA;
+                simdid.x86.vendor_id = SIMDID_X86_MANU_VIA;
         }
         if (max_basic_leaf < 1) return simdid;
         get_cpuid(1, 0, &eax, &ebx, &ecx, &edx);
@@ -100,30 +100,30 @@ NFN_API SIMDID NFN_DECL nfn_get_simd_level_local(void)
         const unsigned avx_os = (1u << 27) | (1u << 28);
         const uint64_t xcr0 = (ecx & avx_os) == avx_os ? read_xcr0() : 0;
         if ((xcr0 & XCR0_AVX_STATE) == XCR0_AVX_STATE) {
-                simdid.x86.avx2 = SIMDID_AVX;
-                if (ecx & (1u << 12)) simdid.x86.avx2 |= SIMDID_AVX_FMA;
-                if (ecx & (1u << 29)) simdid.x86.avx2 |= SIMDID_AVX_F16C;
+                simdid.x86.avx2 = SIMDID_X86_AVX;
+                if (ecx & (1u << 12)) simdid.x86.avx2 |= SIMDID_X86_AVX_FMA;
+                if (ecx & (1u << 29)) simdid.x86.avx2 |= SIMDID_X86_AVX_F16C;
         }
         if (simdid.x86.avx2 && max_basic_leaf >= 7) {
                 get_cpuid(7, 0, &eax, &ebx, &ecx, &edx);
                 const unsigned max_subleaf = (unsigned)eax;
-                if (ebx & (1u << 5)) simdid.x86.avx2 |= SIMDID_AVX2;
+                if (ebx & (1u << 5)) simdid.x86.avx2 |= SIMDID_X86_AVX2;
                 if ((xcr0 & XCR0_AVX512_STATE) == XCR0_AVX512_STATE) {
                         const unsigned base = (1u << 16) | (1u << 17) | (1u << 28) | (1u << 30) | (1u << 31);
                         if ((ebx & base) == base) {
-                                simdid.x86.avx512 = SIMDID_AVX512_BASE;
-                                if (ecx & (1u << 11)) simdid.x86.avx512 |= SIMDID_AVX512_VNNI;
+                                simdid.x86.avx512 = SIMDID_X86_AVX512_BASE;
+                                if (ecx & (1u << 11)) simdid.x86.avx512 |= SIMDID_X86_AVX512_VNNI;
                         }
                         if (max_basic_leaf >= 0x24 && max_subleaf >= 1) {
                                 get_cpuid(7, 1, &eax, &ebx, &ecx, &edx);
                                 if (edx & (1u << 19)) {
                                         get_cpuid(0x24, 0, &eax, &ebx, &ecx, &edx);
                                         const unsigned version = (unsigned)ebx & 0xffu;
-                                        if (version >= 1) simdid.x86.avx10 = SIMDID_AVX10_V1;
-                                        if (version >= 2) simdid.x86.avx10 |= SIMDID_AVX10_V2;
+                                        if (version >= 1) simdid.x86.avx10 = SIMDID_X86_AVX10_V1;
+                                        if (version >= 2) simdid.x86.avx10 |= SIMDID_X86_AVX10_V2;
                                         if (version && (unsigned)eax >= 1) {
                                                 get_cpuid(0x24, 1, &eax, &ebx, &ecx, &edx);
-                                                if (ecx & (1u << 2)) simdid.x86.avx10 |= SIMDID_AVX10_VNNI_INT;
+                                                if (ecx & (1u << 2)) simdid.x86.avx10 |= SIMDID_X86_AVX10_VNNI_INT;
                                         }
                                 }
                         }

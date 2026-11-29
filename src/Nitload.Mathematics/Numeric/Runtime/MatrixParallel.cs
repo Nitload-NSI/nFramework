@@ -40,6 +40,7 @@ namespace Nitload.Mathematics.Numeric.Runtime
 
         internal static void Deinit()
         {
+            Volatile.Write(ref _dispatchDomains, []);
             _workRegion.ForeachThread(thread => {
                 thread.RequestStop();
                 thread.Dispose();
@@ -81,7 +82,7 @@ namespace Nitload.Mathematics.Numeric.Runtime
                    MatrixParallelThread thread = new(core);
                    SpinWait.SpinUntil(() => thread.State == L4AwareThreadState.Ready);
 
-                   SIMDID simd = thread.Simd;
+                   SIMDID simd = thread.SimdAbility;
                    ulong mask = simd.Mask;
                    contextMap[mask] = contextMap.TryGetValue(mask, out int contextCount) ?
                                       (contextCount + 1) :
@@ -96,30 +97,55 @@ namespace Nitload.Mathematics.Numeric.Runtime
              );
 #pragma warning restore CA2000
             Dictionary<int, TLSF> taskCache = [];
-
-            manager.ForeachThread(thread => {
-                SIMDID simd = thread.Simd;
-                ulong mask = simd.Mask;
-                contextMap[mask] = contextMap.TryGetValue(mask, out int contextCount) ?
-                                   (contextCount + 1) :
-                                   1;
-                globalSimd = (globalSimd.Mask != 0) ?
-                             (SIMDID)UniteSIMDID(globalSimd.Mask, simd.Mask) :
-                             simd;
-            });
-
-            // make global simd  context
-            MatrixComputeContext globalContext = new();
-            NumericalModule.DefaultSIMDAlignment = LoadIntrinsicFunction(&globalContext, globalSimd.Mask);
-            NumericalModule.GlobalContext = globalContext;
-            NumericalModule.GlobalIntrinsicMask = globalSimd;
-            ContextCount = contextMap.Count;
-
-            manager.RetireByOrder(SimdComparer.Instance, p.RuntimeRole);
+            List<(L4 Domain, int NumaId)> domains = [];
+            (L4 Domain, int NumaId)[] dispatchDomains;
 
             try
             {
-                manager.ForeachNuma(numaId => {
+                manager.StartWorkers();
+
+                int readyWorkerCount = 0;
+                manager.ForeachThread(thread => {
+                    SpinWait spinner = new();
+                    L4AwareThreadState state;
+                    while ((state = thread.State) is not (L4AwareThreadState.Idle or L4AwareThreadState.Running or L4AwareThreadState.Retired)) {
+                        spinner.SpinOnce();
+                    }
+                    if (state == L4AwareThreadState.Retired) {
+                        return;
+                    }
+
+                    SIMDID simd = thread.SimdAbility;
+                    ulong mask = simd.Mask;
+                    contextMap[mask] = contextMap.TryGetValue(mask, out int contextCount) ?
+                                       (contextCount + 1) :
+                                       1;
+                    globalSimd = (globalSimd.Mask != 0) ?
+                                 (SIMDID)UniteSIMDID(globalSimd.Mask, simd.Mask) :
+                                 simd;
+                    readyWorkerCount++;
+                });
+                if (readyWorkerCount != manager.ActiveThreadCount) {
+                    throw new InvalidOperationException("A matrix worker retired before initialization completed.");
+                }
+
+                MatrixComputeContext globalContext = new();
+                NumericalModule.DefaultSIMDAlignment = LoadIntrinsicFunction(&globalContext, globalSimd.Mask);
+                NumericalModule.GlobalContext = globalContext;
+                NumericalModule.GlobalIntrinsicMask = globalSimd;
+                ContextCount = contextMap.Count;
+
+                manager.RetireByOrder(SimdComparer.Instance, p.RuntimeRole);
+
+                manager.ForeachThread(thread => {
+                    if (!thread.CanAcceptDispatch ||
+                        thread.BindedL4 is not { } l4 ||
+                        thread.BindedNumaNode is not { } node ||
+                        taskCache.ContainsKey(node.NumaNodeId)) {
+                        return;
+                    }
+
+                    int numaId = node.NumaNodeId;
                     nuint taskSize = (nuint)Unsafe.SizeOf<MatrixParallelTask>();
                     nuint byteSize = taskSize * 8192;
                     void* address = Numa.Alloc(numaId, byteSize);
@@ -138,7 +164,9 @@ namespace Nitload.Mathematics.Numeric.Runtime
                         Numa.Free(address, numaId, byteSize);
                         throw;
                     }
+                    domains.Add((l4, numaId));
                 });
+                dispatchDomains = [.. domains];
                 _taskCache = taskCache.ToFrozenDictionary();
             }
             catch
@@ -170,6 +198,7 @@ namespace Nitload.Mathematics.Numeric.Runtime
 
             // _awaitingLeaderHandle = new AwaitingQueue();
             IsInitialized = true;
+            Volatile.Write(ref _dispatchDomains, dispatchDomains);
         }
 
         #region C invoke

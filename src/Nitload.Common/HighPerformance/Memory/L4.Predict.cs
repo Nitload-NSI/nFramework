@@ -22,17 +22,39 @@ namespace Nitload.Common.HighPerformance.Memory
 
         internal partial int Predict()
         {
-            if (!TryGetCurrentPredictor(out IL4Predictor? p)) {
+            /*
+             * Predict extends the window in the inactive Swiss table. The caller serializes
+             * writers and owns publication; this method neither swaps buffers nor updates
+             * the published access count.
+             *
+             * 1. Check the current predictor. At the queue tail, return zero before setting
+             *    up the address buffer or touching the Swiss table.
+             * 2. Read a group of predicted addresses. Update the prediction count for existing
+             *    keys, or allocate and insert new cache lines. At the active-line limit, try
+             *    eviction; an early return here can leave part of the current group processed.
+             * 3. Add each fully processed group to the access total. Stop once the total reaches
+             *    2048, or advance to the next predictor when the current one returns no work.
+             * 4. Return the access total, not the number of new cache lines. A zero return alone
+             *    does not distinguish an exhausted queue from an early stop during refill.
+             */
+
+
+            // Queue entry: exit before setting up the refill when no predictor remains.
+            if (!TryGetCurrentPredictor(out IL4Predictor? p))
+            {
                 return 0;
             }
             int total_count = 0, count;
             Span<L4.AddressSource> as_sp = stackalloc L4.AddressSource[4];
             SwissEnumerator e = _addressMap.GetWriteBufferEnumerator();
+
+            // Input: read one group of addresses from the current predictor.
             Predict:
             while ((count = p.PredictMission(in as_sp)) > 0)
             {
                 for (int i = 0; i < count; i++)
                 {
+                    // Write table: reuse an existing entry or make room for a new cache line.
                     if (_addressMap.TryGetWrite(as_sp[i], out CacheLineMetadata* map_handle_adr))
                     {
                         L4.CacheLineMetadata* map_handle = map_handle_adr;
@@ -49,7 +71,7 @@ namespace Nitload.Common.HighPerformance.Memory
                             }
                             if (retry >= max_retry)
                             {
-                                // stop predicting
+                                // Early exit: retain the eviction cursor and count only completed groups.
                                 _last_evict_pos = e.CurrentOffset;
                                 return total_count;
                             }
@@ -60,15 +82,14 @@ namespace Nitload.Common.HighPerformance.Memory
                         int handle_idx = _bufferAllocator.Alloc(size);
                         L4.CacheLineMetadata* handle = _bufferAllocator.MetadataAt(handle_idx);
                         handle->IncreasePredictCount();
-
-                        // p.Prefetch(as_sp[i], _baseAddress + handle->Position, handle->SizeMask);
-                        if (!_addressMap.TryAddOrSet(as_sp[i], handle))
-                        {
+                        if (!_addressMap.TryAddOrSet(as_sp[i], handle)) {
                             throw new InvalidOperationException();
                         }
                         _active_line_count++;
                     }
                 }
+
+                // Refill budget: credit a complete group before checking the limit.
                 total_count += count;
                 if (total_count >= 2048)
                 {
@@ -76,6 +97,8 @@ namespace Nitload.Common.HighPerformance.Memory
                     return total_count;
                 }
             }
+
+            // Queue advance: try the next predictor before returning the refill total.
             if (MoveNextPredictor())
             {
                 _ = TryGetCurrentPredictor(out p);
@@ -85,7 +108,9 @@ namespace Nitload.Common.HighPerformance.Memory
             return total_count;
         }
 
-        private bool EvictOnce(ref SwissEnumerator e)
+        private bool EvictOnce(
+                     ref SwissEnumerator e
+        )
         {
             while (e.MoveNext())
             {
@@ -111,7 +136,9 @@ namespace Nitload.Common.HighPerformance.Memory
 
         private int _queue_sync;
 
-        internal void DropPredictor(IL4Predictor predictor)
+        internal void DropPredictor(
+                      IL4Predictor predictor
+        )
         {
             if (predictor is null) {
                 return;
@@ -153,7 +180,9 @@ namespace Nitload.Common.HighPerformance.Memory
             return cur < _enter;
         }
 
-        internal void RegistPredictor(IL4Predictor predictor)
+        internal void RegistPredictor(
+                      IL4Predictor predictor
+        )
         {
             if (predictor is null) {
                 return;
@@ -187,7 +216,9 @@ namespace Nitload.Common.HighPerformance.Memory
             }
         }
 
-        internal bool TryGetCurrentPredictor(out IL4Predictor predictor)
+        internal bool TryGetCurrentPredictor(
+                      out IL4Predictor predictor
+        )
         {
             int cur = _predict;
             if (cur >= _enter)

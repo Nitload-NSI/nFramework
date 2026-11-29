@@ -25,14 +25,14 @@ NFN_API int NFN_DECL nfn_load_intrinsic_function(void *intrinsic_context, uint64
         nfn_intrinsic *context = (nfn_intrinsic *)intrinsic_context;
 
         switch (simdid.bytes[3]) {
-        case SIMDID_MAIN_LVL_SSE:
+        case SIMDID_X86_LEVEL_SSE:
                 load_intrinsic_sse(context, simdid);
                 return 16;
-        case SIMDID_MAIN_LVL_AVX2:
+        case SIMDID_X86_LEVEL_AVX2:
                 load_intrinsic_avx(context, simdid);
                 return 32;
-        case SIMDID_MAIN_LVL_AVX512:
-        case SIMDID_MAIN_LVL_AVX10:
+        case SIMDID_X86_LEVEL_AVX512:
+        case SIMDID_X86_LEVEL_AVX10:
                 load_intrinsic_512(context, simdid);
                 return 64;
         }
@@ -69,7 +69,7 @@ void load_intrinsic_sse(nfn_intrinsic *context, SIMDID id)
 
 void load_intrinsic_avx(nfn_intrinsic *context, SIMDID id)
 {
-        int is_fma = (id.x86.avx2 & SIMDID_AVX_FMA) != 0;
+        int is_fma = (id.x86.avx2 & SIMDID_X86_AVX_FMA) != 0;
 
         context->city_hash_simplify = city_hash_simplify_sse;
         context->factorial_simd     = factorial_simd_sse;

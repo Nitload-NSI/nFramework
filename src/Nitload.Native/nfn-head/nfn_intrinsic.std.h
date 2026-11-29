@@ -43,7 +43,7 @@
         INTERNAL NOINLINE                        NFN_STD_TARGET_ATTR(                              \
                 T_arch, T_feature) void NFN_DECL IO_PROC_NAME_STD(T_type, T_arch, T_feature, \
                                                                         T_op)(                     \
-                nfn_L4_address_source * external_mem, nfn_L4_handle *internal_mem)
+                nfn_L4_address_source *external_mem, void *destination, uint32_t destination_size)
 
 #pragma endregion
 

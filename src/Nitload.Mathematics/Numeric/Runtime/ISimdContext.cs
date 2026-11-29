@@ -5,6 +5,7 @@
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
 
+using Nitload.Common.HighPerformance.Memory;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -19,7 +20,7 @@ namespace Nitload.Mathematics.Numeric.Runtime
                          MatrixSimdInstruction instruction
         );
 
-        unsafe delegate *unmanaged[Cdecl]<MatrixParallelTask *, void>
+        unsafe delegate *unmanaged[Cdecl]<L4.AddressSource *, void*, uint, void>
                          GetMultiKernelMatrixPackHandle(
                          MatrixSimdInstruction instruction
         );

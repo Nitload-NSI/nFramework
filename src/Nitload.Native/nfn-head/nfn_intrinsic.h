@@ -9,6 +9,7 @@
 #include <immintrin.h>
 #include <smmintrin.h>
 #include "nfn_intrinsic.matkernel.h"
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef _MSC_VER
@@ -111,15 +112,15 @@ typedef struct nfn_L4_handle {
 } nfn_L4_handle;
 
 typedef struct nfn_L4_address_source {
-        uint32_t description;
+        uint64_t description;
         uint32_t size;
-        void    *ptr;
+        uint32_t pack_instruction;
+        uint64_t address;
 } nfn_L4_address_source;
 
 typedef struct nfn_mat_fragment {
         union {
                 nfn_L4_handle         handle;
-                nfn_L4_address_source source;
                 struct {
                         uint64_t profile;
                         void    *ptr;
@@ -145,17 +146,17 @@ typedef struct matrix_task {
 
 #define MAT_TASK(T) matrix_task
 
-#if defined(__cplusplus)
-static_assert(sizeof(matrix_task) == 128, "matrix_parallel_task_package size mismatch");
-#elif defined(__STDC_VERSION__)
-static_assert(sizeof(matrix_task) == 128, "matrix_parallel_task_package size mismatch");
-#endif
+_Static_assert(sizeof(nfn_L4_address_source) == 24 &&
+               offsetof(nfn_L4_address_source, size) == 8 &&
+               offsetof(nfn_L4_address_source, pack_instruction) == 12 &&
+               offsetof(nfn_L4_address_source, address) == 16, "L4 address source layout mismatch");
+_Static_assert(sizeof(matrix_task) == 128, "matrix_parallel_task_package size mismatch");
 
 typedef void(NFN_DECL *UNI_MK_PROC)(matrix_task *task);
 typedef void(NFN_DECL *UNI_SK_PROC)(mat_kernel const *left, mat_kernel const *right,
                                     mat_kernel *restrict ans, uint64_t        scalar);
 typedef void(NFN_DECL *UNI_IO_PROC)(nfn_L4_address_source *external_mem,
-                                    nfn_L4_handle          internal_mem);
+                                    void *destination, uint32_t destination_size);
 
 typedef void(NFN_DECL *VECTORNORMALIZEPROC)(VEC_SEGMENT(float) * source,
                                             VEC_SEGMENT(float) * target);

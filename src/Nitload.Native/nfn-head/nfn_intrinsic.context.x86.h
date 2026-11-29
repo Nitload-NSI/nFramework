@@ -20,20 +20,21 @@
 static inline int simdid_is_x86(SIMDID id)
 {
         return id.x86.format_major == SIMDID_FORMAT_MAJOR &&
-               id.x86.root_isa == SIMDID_ROOT_X86_64 && id.x86.level <= SIMDID_MAIN_LVL_AVX10;
+               id.x86.root_isa == SIMDID_ROOT_X86_64 && id.x86.level <= SIMDID_X86_LEVEL_AVX10;
 }
 
 static inline uint8_t simdid_x86_level(SIMDID_x86 caps, int has_sse)
 {
+        const unsigned avx2_flags = SIMDID_X86_AVX | SIMDID_X86_AVX2;
         if (!has_sse)
-                return SIMDID_MAIN_LVL_NONE;
-        if (caps.avx10 & SIMDID_AVX10_V1)
-                return SIMDID_MAIN_LVL_AVX10;
-        if (caps.avx512 & SIMDID_AVX512_BASE)
-                return SIMDID_MAIN_LVL_AVX512;
-        if ((caps.avx2 & (SIMDID_AVX | SIMDID_AVX2)) == (SIMDID_AVX | SIMDID_AVX2))
-                return SIMDID_MAIN_LVL_AVX2;
-        return SIMDID_MAIN_LVL_SSE;
+                return SIMDID_X86_LEVEL_NONE;
+        if (caps.avx10 & SIMDID_X86_AVX10_V1)
+                return SIMDID_X86_LEVEL_AVX10;
+        if (caps.avx512 & SIMDID_X86_AVX512_BASE)
+                return SIMDID_X86_LEVEL_AVX512;
+        if ((caps.avx2 & avx2_flags) == avx2_flags)
+                return SIMDID_X86_LEVEL_AVX2;
+        return SIMDID_X86_LEVEL_SSE;
 }
 
 #pragma region matix function

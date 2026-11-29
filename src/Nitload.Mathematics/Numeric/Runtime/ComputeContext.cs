@@ -5,6 +5,7 @@
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
 
+using Nitload.Common.HighPerformance.Memory;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -37,13 +38,13 @@ namespace Nitload.Mathematics.Numeric.Runtime
                         mat_mk[instruction.TypeCode][instruction.OpCode];
         }
 
-        public readonly delegate *unmanaged[Cdecl]<MatrixParallelTask *, void>
+        public readonly delegate *unmanaged[Cdecl]<L4.AddressSource *, void*, uint, void>
                                   GetMultiKernelMatrixPackHandle(
                                   MatrixSimdInstruction instruction
         )
         {
-            return (delegate * unmanaged[Cdecl]<MatrixParallelTask *, void>)
-                        mat_mk[instruction.TypeCode][instruction.OpCode];
+            return (delegate* unmanaged[Cdecl]<L4.AddressSource*, void*, uint, void>)
+                        mat_io[instruction.TypeCode][instruction.OpCode];
         }
 
         void ISimdContext.InitBySIMDID(
@@ -81,7 +82,7 @@ namespace Nitload.Mathematics.Numeric.Runtime
 
     }
 
-    #endregion
+        #endregion
 
     #region mk
 
@@ -109,7 +110,7 @@ namespace Nitload.Mathematics.Numeric.Runtime
 
     }
 
-    #endregion
+        #endregion
 
     #region sk
 

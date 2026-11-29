@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
+using Nitload.Common.HighPerformance.Memory;
 
 namespace Nitload.Mathematics.Numeric.Runtime;
 
@@ -13,6 +14,7 @@ internal static class MatrixLayoutGuard
     {
         VerifySize<MatrixSimdInstruction>(4);
         VerifySize<MatrixPackToL4Configuration>(8);
+        VerifySize<L4.AddressSource>(24);
         VerifySize<MatrixParallelSource>(24);
         VerifySize<MatrixParallelSourceArray>(96);
         VerifySize<MatrixParallelTask>(128);
