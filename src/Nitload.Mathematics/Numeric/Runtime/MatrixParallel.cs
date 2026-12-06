@@ -146,7 +146,7 @@ namespace Nitload.Mathematics.Numeric.Runtime
                     }
 
                     int numaId = node.NumaNodeId;
-                    nuint taskSize = (nuint)Unsafe.SizeOf<MatrixParallelTask>();
+                    nuint taskSize = (nuint)Unsafe.SizeOf<MatrixParallelTaskDescription>();
                     nuint byteSize = taskSize * 8192;
                     void* address = Numa.Alloc(numaId, byteSize);
                     if (address == null) {

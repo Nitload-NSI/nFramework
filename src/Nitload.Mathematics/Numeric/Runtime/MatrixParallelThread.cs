@@ -66,10 +66,9 @@ namespace Nitload.Mathematics.Numeric.Runtime
              *    Allocate the per-thread task and L4 handle buffers, then mark the thread ready.
              * 2. Wait for a current L4 predictor, checking for a stop request while idle. Once
              *    found, mark the thread running and raise its priority for the work phase.
-             * 3. Take published missions from the current scheduler. For each nonzero source,
-             *    map its predicted L4 line, start or check its fetch, and recheck sources while
-             *    the pending counter is positive. Store the mapped addresses in the mission copy.
-             * 4. Select the compute handle from the default context, execute the mission,
+             * 3. Take published missions from the current scheduler and expand their L4 requests
+             *    into worker-local storage. Map and fetch each active source.
+             * 4. Build the compute task with the ready operands, select the kernel, execute it,
              *    release its L4 handles, and report completion to the scheduler.
              * 5. After the mission queue is empty, attempt to drop the predictor under its
              *    async handle, then check for another current predictor. Once this scan ends,
@@ -89,16 +88,13 @@ namespace Nitload.Mathematics.Numeric.Runtime
                 _context = contextPtr;
                 remained_size -= Unsafe.SizeOf<MatrixComputeContext>();
             }
-            MatrixParallelTask *taskPtr = stackalloc MatrixParallelTask[4];
+            Span<L4.AddressSource> sources = stackalloc L4.AddressSource[MatrixParallelTask.OperandCount];
+            Span<L4.Handle> handles = stackalloc L4.Handle[MatrixParallelTask.OperandCount];
+            Span<bool> pendingFetches = stackalloc bool[MatrixParallelTask.OperandCount];
+            Span<nuint> mappedAddresses = stackalloc nuint[MatrixParallelTask.OperandCount];
+            handles.Clear();
+            pendingFetches.Clear();
             State = L4AwareThreadState.Ready;
-
-            Span<L4.Handle> handles = stackalloc L4.Handle[4];
-            Span<bool> handle_map_sp = stackalloc bool[4];
-            Span<nuint> mapped_addresses = stackalloc nuint[4];
-            for (int i = 0; i < 4; i++) {
-                handles[i] = default;
-                handle_map_sp[i] = false;
-            }
 
             // Idle: wait for a current predictor or a stop request.
             while (!IsStopRequested)
@@ -126,73 +122,61 @@ namespace Nitload.Mathematics.Numeric.Runtime
                 // Scheduler: consume published missions from each current predictor.
                 do
                 {
-                    MatrixParallelScheduler schedualer =
-                                (predictor as MatrixParallelScheduler)!;
-
-                    while (schedualer.TryGetNextMission(out MatrixParallelTask mission))
+                    MatrixParallelScheduler scheduler = (MatrixParallelScheduler)predictor;
+                    while (scheduler.TryGetNextMission(sources, out ulong batchIndex))
                     {
-                        // Map and fetch: map each source and start or check its L4 fetch.
-                        int fetch_not_ready_count = 0;
-                        for (int i = 0; i < 4; i++)
+                        mappedAddresses.Clear();
+                        try
                         {
-                            ref MatrixParallelSource src = ref mission.Buffer[i];
-                            if (src.SourceAddress != 0)
+                            int pendingCount = 0;
+                            for (int i = 0; i < sources.Length; i++)
                             {
-                                L4.Handle handle = l4.Map(src.Source);
+                                ref readonly L4.AddressSource source = ref sources[i];
+                                if (source.Address == 0) {
+                                    continue;
+                                }
+                                L4.Handle handle = l4.Map(source);
                                 handles[i] = handle;
-                                mapped_addresses[i] = l4.GetAddress(handle);
-                                L4.FetchState fetch_state = FetchSync(src.Source, handle, mapped_addresses[i]);
-                                if (fetch_state != L4.FetchState.HasFetched)
-                                {
-                                    fetch_not_ready_count++;
-                                    handle_map_sp[i] = true;
-                                } else
-                                {
-                                    src.MappedAddress = mapped_addresses[i];
+                                mappedAddresses[i] = l4.GetAddress(handle);
+                                if (FetchSync(source, handle, mappedAddresses[i]) != L4.FetchState.HasFetched) {
+                                    pendingFetches[i] = true;
+                                    pendingCount++;
                                 }
                             }
-                        }
-                        // Fetch wait: recheck sources while the pending count is nonzero.
-                        while (fetch_not_ready_count > 0)
-                        {
-                            Thread.SpinWait(1);
-                            for (int i = 0; i < 4; i++)
+                            while (pendingCount > 0)
                             {
-                                ref MatrixParallelSource src = ref mission.Buffer[i];
-                                if (handle_map_sp[i] &&
-                                    FetchSync(src.Source, handles[i], mapped_addresses[i]) == L4.FetchState.HasFetched)
+                                Thread.SpinWait(1);
+                                for (int i = 0; i < sources.Length; i++)
                                 {
-                                    handle_map_sp[i] = false;
-                                    fetch_not_ready_count--;
-                                    src.MappedAddress = mapped_addresses[i];
+                                    if (pendingFetches[i] &&
+                                        FetchSync(sources[i], handles[i], mappedAddresses[i]) == L4.FetchState.HasFetched) {
+                                        pendingFetches[i] = false;
+                                        pendingCount--;
+                                    }
                                 }
                             }
+
+                            MatrixSimdInstruction instruction =
+                                scheduler.BuildComputeTask(batchIndex, mappedAddresses, out MatrixParallelTask task);
+                            delegate* unmanaged[Cdecl]<MatrixParallelTask*, void> compute =
+                                _context->GetMultiKernelMatrixComputeHandle(instruction);
+                            compute(&task);
                         }
-
-                        // Compute: resolve the operation through this thread's default context.
-
-                        MatrixSimdInstruction compute_instruction =
-                                        mission.ComputeInstruction;
-                        delegate* unmanaged[Cdecl]<MatrixParallelTask*, void> func_ptr =
-                                        _context->GetMultiKernelMatrixComputeHandle(
-                                                compute_instruction);
-
-                        func_ptr(&mission);
-
-                        // Completion: release L4 handles before reporting the mission complete.
-                        for (int i = 0; i < 4; i++)
+                        finally
                         {
-                            handles[i].Dispose();
-                            handle_map_sp[i] = false;
+                            for (int i = 0; i < handles.Length; i++) {
+                                handles[i].Dispose();
+                            }
+                            pendingFetches.Clear();
                         }
-                        schedualer.ReportMissionCompleted();
+                        scheduler.ReportMissionCompleted();
                     }
 
                     // Queue transition: attempt to drop the current predictor under its handle.
-                    if (schedualer.TryGetAsyncHandle())
+                    if (scheduler.TryGetAsyncHandle())
                     {
-                        l4.DropPredictor(schedualer);
-                        schedualer.ReturnAsyncHandle();
+                        l4.DropPredictor(scheduler);
+                        scheduler.ReturnAsyncHandle();
                     }
                 } while (l4.TryGetCurrentPredictor(out predictor));
 

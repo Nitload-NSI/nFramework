@@ -6,7 +6,7 @@ This directory contains repository-maintenance and source-generation programs. T
 
 | Directory | Purpose |
 | --- | --- |
-| `Nitload.GenerateGL` | Reads the Khronos `gl.xml` registry, projects the OpenGL 4.6 Core API, analyzes function families, and generates the managed OpenGL bindings used by `Nitload.Graphics`. |
+| [Nitload.GenerateGL](Nitload.GenerateGL/README.md) | Reads the Khronos `gl.xml` registry, projects the OpenGL 4.6 Core API, analyzes function families, and generates the managed OpenGL bindings used by `Nitload.Graphics`. |
 
 `Nitload.GenerateGL` has its own `README.md` with its pipeline, naming rules, and interactive commands. The common direct-generation command is:
 

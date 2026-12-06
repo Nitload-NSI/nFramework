@@ -15,6 +15,9 @@ TestResults/
 *.sln.docstates
 
 build/
+!/build/
+/.nuke/build.schema.json
+/.nuke/temp/
 cmake_build/
 CMakeFiles/
 CMakeCache.txt

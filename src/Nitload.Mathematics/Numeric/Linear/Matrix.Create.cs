@@ -7,6 +7,7 @@
 
 using Nitload.Common.HighPerformance.Memory;
 using Nitload.Mathematics;
+using Nitload.Mathematics.Numeric.Linear;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -63,7 +64,10 @@ namespace Nitload.Mathematics.Numeric
             Matrix<T> matrix = new Matrix<T>(MatrixKernelBoarder.Create(layout), new MatrixSize(columnLength,
                                                                                                 rowLength,
                                                                                                 kernelColumns,
-                                                                                                kernelRows), storage);
+                                                                                                kernelRows), storage)
+            {
+                Layout = layout
+            };
 
             return matrix;
         }

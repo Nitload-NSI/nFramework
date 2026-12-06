@@ -1,0 +1,298 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1570" height="1498" viewBox="0 0 1570 1498"
+     role="img" xml:lang="en" aria-labelledby="title description">
+  <title id="title">Matrix Compute Runtime</title>
+  <desc id="description">Time runs down the swimlanes from submission through decode, pack, compute, writeback, and retire. The same mission worker handles pack and compute. Solid arrows show source-level paths, dashed arrows show pending or abstract handoffs, and red marks the native compute ABI mismatch. The bottom inset illustrates possible overlap across workers.</desc>
+  <defs>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #172a3b; }
+      .mono { font-family: "Cascadia Code", Consolas, monospace; }
+      .kicker { font-size: 13px; font-weight: 700; letter-spacing: 2.4px; fill: #206b67; }
+      .title { font-size: 48px; font-weight: 700; }
+      .subtitle { font-size: 18px; fill: #466073; }
+      .lane { font-size: 18px; font-weight: 700; }
+      .phase { font-size: 18px; font-weight: 700; }
+      .step { font-size: 12px; font-weight: 700; letter-spacing: 1.2px; fill: #206b67; }
+      .subject { font-size: 16px; font-weight: 700; }
+      .detail { font-size: 14px; fill: #466073; }
+      .small { font-size: 13px; fill: #466073; }
+      .amber { fill: #8d500d; }
+      .red { fill: #9c3540; }
+      .node { fill: #fff; stroke: #8a9eab; stroke-width: 1.25; }
+      .gap { fill: #fff8eb; stroke: #a65d13; stroke-width: 1.45; stroke-dasharray: 6 4; }
+      .risk-node { fill: #fff3f2; stroke: #b94d55; stroke-width: 1.45; }
+      .flow, .pending, .risk, .refill { fill: none; stroke-width: 1.9; stroke-linejoin: miter; }
+      .flow { stroke: #27766e; }
+      .pending { stroke: #a65d13; stroke-dasharray: 6 5; }
+      .risk { stroke: #b94d55; }
+      .refill { stroke: #436e90; }
+      .axis { fill: none; stroke: #728997; stroke-width: 1.25; }
+      .phase-rule { stroke: #c7d5dd; stroke-width: 1; }
+    </style>
+    <marker id="arrow" markerWidth="6" markerHeight="6" refX="5.1" refY="3" orient="auto">
+      <path d="M0 0 L6 3 L0 6 L1.5 3 Z" fill="#27766e"/>
+    </marker>
+    <marker id="arrow-pending" markerWidth="6" markerHeight="6" refX="5.1" refY="3" orient="auto">
+      <path d="M0 0 L6 3 L0 6 L1.5 3 Z" fill="#a65d13"/>
+    </marker>
+    <marker id="arrow-risk" markerWidth="6" markerHeight="6" refX="5.1" refY="3" orient="auto">
+      <path d="M0 0 L6 3 L0 6 L1.5 3 Z" fill="#b94d55"/>
+    </marker>
+    <marker id="arrow-refill" markerWidth="6" markerHeight="6" refX="5.1" refY="3" orient="auto">
+      <path d="M0 0 L6 3 L0 6 L1.5 3 Z" fill="#436e90"/>
+    </marker>
+  </defs>
+
+  <rect width="1570" height="1498" fill="#f9f9f6"/>
+  <text x="36" y="39" class="kicker mono">NITLOAD / MATRIX RUNTIME</text>
+  <text x="34" y="91" class="title">Matrix Compute Runtime</text>
+  <text x="36" y="122" class="subtitle">Chronological swimlanes for one mission and its data handoffs</text>
+  <g aria-label="Legend">
+  <path d="M1163 45 h42" class="flow" marker-end="url(#arrow)"/>
+  <text x="1220" y="49" class="small">Call present in source</text>
+  <path d="M1163 70 h42" class="pending" marker-end="url(#arrow-pending)"/>
+  <text x="1220" y="74" class="small">Abstract or pending handoff</text>
+  <path d="M1163 95 h42" class="risk" marker-end="url(#arrow-risk)"/>
+  <text x="1220" y="99" class="small">Call with an ABI mismatch</text>
+  <path d="M1163 120 h42" class="refill" marker-end="url(#arrow-refill)"/>
+  <text x="1220" y="124" class="small">Refill for later missions</text>
+  </g>
+  <g aria-label="Initialization and managed baseline">
+  <rect x="36" y="148" width="990" height="88" fill="#e8f2ef" stroke="#c5dcd6"/>
+  <text x="53" y="175" class="lane">Parallel setup</text>
+  <text x="53" y="201" class="small">Once per runtime</text>
+  <path d="M186 163 v55" class="axis"/>
+  <text x="207" y="176" class="subject mono">NumericalModule → MatrixParallel.Init</text>
+  <text x="207" y="203" class="detail">Create NUMA domains, L4 and task allocators</text>
+  <path d="M545 189 h45" class="flow" marker-end="url(#arrow)"/>
+  <text x="612" y="176" class="subject mono">MatrixParallelThread</text>
+  <text x="612" y="203" class="detail">Bind workers and load per-core SIMD functions</text>
+  <rect x="1044" y="148" width="490" height="88" fill="#eef1f3" stroke="#cad6dd"/>
+  <text x="1061" y="175" class="lane">Current public float Add</text>
+  <text x="1061" y="203" class="detail">Validate dimensions → add elements → write result</text>
+  </g>
+  <g aria-label="Swimlane grid and time axis">
+  <rect x="36" y="260" width="1498" height="1060" fill="#fcfdfd"/>
+  <rect x="36" y="260" width="1498" height="64" fill="#e7eef1"/>
+  <rect x="36" y="324" width="148" height="996" fill="#eef4f3"/>
+  <path d="M36 425 H1534" class="phase-rule"/>
+  <path d="M36 711 H1534" class="phase-rule"/>
+  <path d="M36 991 H1534" class="phase-rule"/>
+  <path d="M36 1101 H1534" class="phase-rule"/>
+  <path d="M36 1216 H1534" class="phase-rule"/>
+  <path d="M184 260 V1320 M454 260 V1320 M724 260 V1320 M994 260 V1320 M1264 260 V1320 M36 324 H1534" class="axis"/>
+  <rect x="36" y="260" width="1498" height="1060" fill="none" stroke="#728997"/>
+  <text x="53" y="288" class="lane">Time</text>
+  <text x="53" y="306" class="small">Top to bottom</text>
+  <path d="M55 346 V1297" class="flow" marker-end="url(#arrow)"/>
+  <text x="73" y="350" class="step mono">00</text>
+  <text x="73" y="373" class="phase">Submit</text>
+  <text x="73" y="448" class="step mono">01</text>
+  <text x="73" y="471" class="phase">Decode</text>
+  <text x="73" y="734" class="step mono">02</text>
+  <text x="73" y="757" class="phase">Pack</text>
+  <text x="73" y="1014" class="step mono">03</text>
+  <text x="73" y="1037" class="phase">Compute</text>
+  <text x="73" y="1124" class="step mono">04</text>
+  <text x="73" y="1147" class="phase">Writeback</text>
+  <text x="73" y="1239" class="step mono">05</text>
+  <text x="73" y="1262" class="phase">Retire</text>
+  <text x="201" y="288" class="lane">Matrix API</text>
+  <text x="201" y="307" class="small">Operator and slicer</text>
+  <text x="471" y="288" class="lane">Dispatch and scheduler</text>
+  <text x="471" y="307" class="small">Mission ring and cursors</text>
+  <text x="741" y="288" class="lane">NUMA-local L4</text>
+  <text x="741" y="307" class="small">Predictor queue, Swiss table, TLSF</text>
+  <text x="1011" y="288" class="lane">Matrix worker</text>
+  <text x="1011" y="307" class="small">MatrixParallelThread</text>
+  <text x="1281" y="288" class="lane">Native SIMD</text>
+  <text x="1281" y="307" class="small">Nitload.Native</text>
+  </g>
+  <g aria-label="Chronological handoffs">
+  <path d="M440 374 H466" class="pending" marker-end="url(#arrow-pending)"/>
+  <path d="M710 374 H736" class="pending" marker-end="url(#arrow-pending)"/>
+  <path d="M980 374 H1006" class="flow" marker-end="url(#arrow)"/>
+  <path d="M859 403 V445" class="pending" marker-end="url(#arrow-pending)"/>
+  <path d="M1248 403 V705 H1227 V729" class="flow" marker-end="url(#arrow)"/>
+  <path d="M440 479 H466" class="pending" marker-end="url(#arrow-pending)"/>
+  <path d="M738 479 H712" class="flow" marker-end="url(#arrow)"/>
+  <path d="M589 510 V534" class="pending" marker-end="url(#arrow-pending)"/>
+  <path d="M859 510 V534" class="flow" marker-end="url(#arrow)"/>
+  <path d="M859 596 V623" class="flow" marker-end="url(#arrow)"/>
+  <path d="M738 655 H712" class="pending" marker-end="url(#arrow-pending)"/>
+  <path d="M589 687 V699 H968 V755 H1006" class="flow" marker-end="url(#arrow)"/>
+  <path d="M1129 780 V803" class="flow" marker-end="url(#arrow)"/>
+  <path d="M1008 835 H982" class="flow" marker-end="url(#arrow)"/>
+  <path d="M980 826 H988 V469 H982" class="refill" marker-end="url(#arrow-refill)"/>
+  <path d="M1129 865 V893" class="flow" marker-end="url(#arrow)"/>
+  <path d="M1250 928 H1276" class="flow" marker-end="url(#arrow)"/>
+  <path d="M1129 963 V1009" class="flow" marker-end="url(#arrow)"/>
+  <path d="M1250 1044 H1276" class="risk" marker-end="url(#arrow-risk)"/>
+  <path d="M1129 1077 V1123" class="pending" marker-end="url(#arrow-pending)"/>
+  <path d="M1227 1077 V1090 H1257 V1269 H1252" class="flow" marker-end="url(#arrow)"/>
+  <path d="M1129 1189 V1237" class="pending" marker-end="url(#arrow-pending)"/>
+  <path d="M1008 1269 H712" class="flow" marker-end="url(#arrow)"/>
+  <text x="779" y="729" class="small" text-anchor="middle">Published mission</text>
+  <text x="856" y="1262" class="small" text-anchor="middle">Completion</text>
+  </g>
+  <g aria-label="Submit">
+  <g aria-label="Submit matrix operation">
+  <rect x="198" y="345" width="242" height="58" class="gap"/>
+  <text x="211" y="368" class="subject">Submit matrix operation</text>
+  <text x="211" y="387" class="small amber">Operands, output, and shape rules</text>
+  </g>
+  <g aria-label="PublishMission">
+  <rect x="468" y="345" width="242" height="58" class="gap"/>
+  <text x="481" y="368" class="subject mono">PublishMission</text>
+  <text x="481" y="387" class="small amber">Stub with domain selection available</text>
+  </g>
+  <g aria-label="Register predictor">
+  <rect x="738" y="345" width="242" height="58" class="node"/>
+  <text x="751" y="368" class="subject">Register predictor</text>
+  <text x="751" y="387" class="small">RegistPredictor</text>
+  </g>
+  <g aria-label="Wait for a predictor">
+  <rect x="1008" y="345" width="242" height="58" class="node"/>
+  <text x="1021" y="368" class="subject">Wait for a predictor</text>
+  <text x="1021" y="387" class="small">TryGetCurrentPredictor</text>
+  </g>
+  </g>
+  <g aria-label="Decode and publish">
+  <g aria-label="MatrixSlicer&lt;T&gt;">
+  <rect x="198" y="447" width="242" height="63" class="node"/>
+  <text x="211" y="470" class="subject mono">MatrixSlicer&lt;T&gt;</text>
+  <text x="211" y="489" class="small">Batch index → block region</text>
+  <text x="211" y="505" class="small">Scheduler integration is pending</text>
+  </g>
+  <g aria-label="PredictMission">
+  <rect x="468" y="447" width="242" height="63" class="gap"/>
+  <text x="481" y="470" class="subject mono">PredictMission</text>
+  <text x="481" y="489" class="small amber">Abstract source and task description</text>
+  </g>
+  <g aria-label="Predict()">
+  <rect x="738" y="447" width="242" height="63" class="node"/>
+  <text x="751" y="470" class="subject mono">Predict()</text>
+  <text x="751" y="489" class="small">Collect AddressSource keys</text>
+  </g>
+  <g aria-label="TryReserveMission">
+  <rect x="468" y="536" width="242" height="60" class="node"/>
+  <text x="481" y="559" class="subject mono">TryReserveMission</text>
+  <text x="481" y="578" class="small">Stage one mission in the ring</text>
+  </g>
+  <g aria-label="Allocate or reuse blocks">
+  <rect x="738" y="536" width="242" height="60" class="node"/>
+  <text x="751" y="559" class="subject">Allocate or reuse blocks</text>
+  <text x="751" y="578" class="small">Populate the inactive Swiss table</text>
+  </g>
+  <g aria-label="AdvancePublishedCursor">
+  <rect x="468" y="625" width="242" height="62" class="gap"/>
+  <text x="481" y="648" class="subject mono">AdvancePublishedCursor</text>
+  <text x="481" y="667" class="small amber">Make the mission visible to workers</text>
+  </g>
+  <g aria-label="SwapBuffers">
+  <rect x="738" y="625" width="242" height="62" class="node"/>
+  <text x="751" y="648" class="subject mono">SwapBuffers</text>
+  <text x="751" y="667" class="small">Publish the source mappings</text>
+  </g>
+  <text x="1008" y="516" class="subject">Steady-state refill</text>
+  <text x="1008" y="539" class="detail">At the low watermark, Map calls</text>
+  <text x="1008" y="557" class="detail">Predict() for later missions.</text>
+  <text x="1008" y="584" class="small amber">The initial refill still needs a caller.</text>
+  </g>
+  <g aria-label="Pack">
+  <g aria-label="TryGetNextMission">
+  <rect x="1008" y="731" width="242" height="49" class="node"/>
+  <text x="1021" y="754" class="subject mono">TryGetNextMission</text>
+  <text x="1021" y="773" class="small">Claim a published mission</text>
+  </g>
+  <g aria-label="Map">
+  <rect x="738" y="805" width="242" height="60" class="node"/>
+  <text x="751" y="828" class="subject mono">Map</text>
+  <text x="751" y="847" class="small">Read published table, return handle</text>
+  </g>
+  <g aria-label="Map each source">
+  <rect x="1008" y="805" width="242" height="60" class="node"/>
+  <text x="1021" y="828" class="subject">Map each source</text>
+  <text x="1021" y="847" class="small">Resolve the handle to an L4 address</text>
+  </g>
+  <text x="751" y="922" class="subject">Per-block fetch state</text>
+  <text x="751" y="946" class="detail">Not fetched → Fetching → Ready</text>
+  <g aria-label="FetchSync">
+  <rect x="1008" y="895" width="242" height="68" class="node"/>
+  <text x="1021" y="918" class="subject mono">FetchSync</text>
+  <text x="1021" y="937" class="small">One worker packs, others wait</text>
+  <text x="1021" y="953" class="small">Write L4 addresses into the mission</text>
+  </g>
+  <g aria-label="Pack function mat_io">
+  <rect x="1278" y="895" width="242" height="68" class="node"/>
+  <text x="1291" y="918" class="subject">Pack function mat_io</text>
+  <text x="1291" y="937" class="small">Dispatch by PackInstruction</text>
+  <text x="1291" y="953" class="small">Source, destination, capacity</text>
+  </g>
+  </g>
+  <g aria-label="Compute">
+  <g aria-label="Resolve compute function">
+  <rect x="1008" y="1011" width="242" height="66" class="node"/>
+  <text x="1021" y="1034" class="subject">Resolve compute function</text>
+  <text x="1021" y="1053" class="small">func_ptr(&amp;mission)</text>
+  <text x="1021" y="1069" class="small">Call on the same worker</text>
+  </g>
+  <g aria-label="Multi-block kernel mat_mk">
+  <rect x="1278" y="1011" width="242" height="66" class="risk-node"/>
+  <text x="1291" y="1034" class="subject">Multi-block kernel mat_mk</text>
+  <text x="1291" y="1053" class="small red">Address offset differs from C#</text>
+  <text x="1291" y="1069" class="small">C# uses byte 16, C reads byte 8</text>
+  </g>
+  <text x="1291" y="1094" class="small">Both task structs are 128 bytes</text>
+  </g>
+  <g aria-label="Writeback">
+  <g aria-label="Commit output">
+  <rect x="1008" y="1125" width="242" height="64" class="gap"/>
+  <text x="1021" y="1148" class="subject">Commit output</text>
+  <text x="1021" y="1167" class="small amber">Result publication stage is pending</text>
+  </g>
+  <text x="1281" y="1145" class="subject">Current worker path</text>
+  <text x="1281" y="1167" class="detail">On kernel return, go directly to retire.</text>
+  </g>
+  <g aria-label="Retire">
+  <g aria-label="ReportMissionCompleted">
+  <rect x="468" y="1239" width="242" height="60" class="node"/>
+  <text x="481" y="1262" class="subject mono">ReportMissionCompleted</text>
+  <text x="481" y="1281" class="small">Increment the completion count</text>
+  </g>
+  <g aria-label="Release L4 handles">
+  <rect x="1008" y="1239" width="242" height="60" class="node"/>
+  <text x="1021" y="1262" class="subject">Release L4 handles</text>
+  <text x="1021" y="1281" class="small">Count use and report completion</text>
+  </g>
+  </g>
+  <g aria-label="Illustrative overlap across workers">
+  <rect x="36" y="1340" width="1498" height="129" fill="#eff4f6" stroke="#cad8df"/>
+  <text x="53" y="1368" class="lane">Possible overlap across workers</text>
+  <text x="53" y="1390" class="small">Design sketch for the five stages</text>
+  <text x="53" y="1420" class="subject">Batch n · Worker A</text>
+  <text x="53" y="1452" class="subject">Batch n+1 · Worker B</text>
+  <text x="390" y="1368" class="small">Time across batches</text>
+  <path d="M525 1364 H1513" class="flow" marker-end="url(#arrow)"/>
+  <text x="334" y="1390" class="small">Pack and Compute run on the same mission worker. Shared inputs may already be packed.</text>
+  <rect x="334" y="1400" width="191" height="26" fill="#dbe8ed"/>
+  <text x="429.5" y="1418" class="small" text-anchor="middle">Decode</text>
+  <rect x="532" y="1400" width="191" height="26" fill="#d8ece5"/>
+  <text x="627.5" y="1418" class="small" text-anchor="middle">Pack</text>
+  <rect x="730" y="1400" width="191" height="26" fill="#dce6f1"/>
+  <text x="825.5" y="1418" class="small" text-anchor="middle">Compute</text>
+  <rect x="928" y="1400" width="191" height="26" fill="#f8e6c7"/>
+  <text x="1023.5" y="1418" class="small" text-anchor="middle">Writeback</text>
+  <rect x="1126" y="1400" width="191" height="26" fill="#e5ebee"/>
+  <text x="1221.5" y="1418" class="small" text-anchor="middle">Retire</text>
+  <rect x="532" y="1432" width="191" height="26" fill="#dbe8ed"/>
+  <text x="627.5" y="1450" class="small" text-anchor="middle">Decode</text>
+  <rect x="730" y="1432" width="191" height="26" fill="#d8ece5"/>
+  <text x="825.5" y="1450" class="small" text-anchor="middle">Pack</text>
+  <rect x="928" y="1432" width="191" height="26" fill="#dce6f1"/>
+  <text x="1023.5" y="1450" class="small" text-anchor="middle">Compute</text>
+  <rect x="1126" y="1432" width="191" height="26" fill="#f8e6c7"/>
+  <text x="1221.5" y="1450" class="small" text-anchor="middle">Writeback</text>
+  <rect x="1324" y="1432" width="191" height="26" fill="#e5ebee"/>
+  <text x="1419.5" y="1450" class="small" text-anchor="middle">Retire</text>
+  </g>
+</svg>

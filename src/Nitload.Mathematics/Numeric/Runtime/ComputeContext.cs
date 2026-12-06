@@ -16,6 +16,8 @@ namespace Nitload.Mathematics.Numeric.Runtime
     internal unsafe struct MatrixComputeContext : ISimdContext
     {
 
+        private const int NativeComputeTaskSize = 128;
+
         public delegate *unmanaged[Cdecl]<char *, int, int> city_hash_simplify; // city_hash_simplify
         public delegate *unmanaged[Cdecl]<int, ulong> factorial_simd; // factorial_simd
         public delegate                              *unmanaged[Cdecl]<Vector4 *, Vector4 *, void>
@@ -34,6 +36,9 @@ namespace Nitload.Mathematics.Numeric.Runtime
         MatrixSimdInstruction instruction
         )
         {
+            if (sizeof(MatrixParallelTask) != NativeComputeTaskSize) {
+                throw new NotSupportedException("Native matrix compute kernels still use the previous task layout.");
+            }
             return (delegate * unmanaged[Cdecl]<MatrixParallelTask *, void>)
                         mat_mk[instruction.TypeCode][instruction.OpCode];
         }

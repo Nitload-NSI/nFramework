@@ -1,0 +1,248 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1570" height="2160" viewBox="0 0 1570 2160"
+     role="img" xml:lang="en" aria-labelledby="title description">
+  <title id="title">Matrix Compute Runtime Design</title>
+  <desc id="description">Logical swimlanes for the matrix compute runtime. Dispatch selects an L4 domain round-robin. Telemetry-based scoring is deferred. Green shows paths present in source, dashed amber shows pending or abstract handoffs, and red identifies the compute ABI mismatch. The worker calls L4.Map before fetching operands. The blue loop shows Map invoking the predictor when predicted accesses run low. In the current inner loop, the worker reports completion and tries to claim another task from the same predictor. The planned writeback and completion checks join that loop or retire the predictor and notify the caller.</desc>
+  <defs>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #172a3b; }
+      .title { font-size: 48px; font-weight: 700; }
+      .lane { font-size: 18px; font-weight: 700; }
+      .rule { fill: none; stroke: #728997; stroke-width: 1.25; }
+      .node { fill: #fff; stroke: #8a9eab; stroke-width: 1.25; }
+      .gap { fill: #fff8eb; stroke: #a65d13; stroke-width: 1.45; stroke-dasharray: 6 4; }
+      .risk-node { fill: #fff3f2; stroke: #b94d55; stroke-width: 1.45; }
+      .node-title { font-size: 16px; font-weight: 700; }
+      .node-detail { font-size: 14px; fill: #466073; }
+      .note { fill: #eef4f3; stroke: #c7d5dd; }
+      .flow, .pending, .risk, .refill { fill: none; stroke-width: 1.9; }
+      .flow { stroke: #27766e; }
+      .pending { stroke: #a65d13; stroke-dasharray: 6 5; }
+      .risk { stroke: #b94d55; }
+      .refill { stroke: #436e90; }
+      .branch-label { font-size: 14px; font-weight: 700; fill: #206b67; }
+      .abi-note { fill: #9c3540; }
+      .refill-note { fill: #436e90; }
+    </style>
+    <marker id="arrow" markerWidth="6" markerHeight="6" refX="6" refY="3" orient="auto">
+      <path d="M0 0 L6 3 L0 6 Z" fill="#27766e"/>
+    </marker>
+    <marker id="arrow-pending" markerWidth="6" markerHeight="6" refX="6" refY="3" orient="auto">
+      <path d="M0 0 L6 3 L0 6 Z" fill="#a65d13"/>
+    </marker>
+    <marker id="arrow-risk" markerWidth="6" markerHeight="6" refX="6" refY="3" orient="auto">
+      <path d="M0 0 L6 3 L0 6 Z" fill="#b94d55"/>
+    </marker>
+    <marker id="arrow-refill" markerWidth="6" markerHeight="6" refX="6" refY="3" orient="auto">
+      <path d="M0 0 L6 3 L0 6 Z" fill="#436e90"/>
+    </marker>
+  </defs>
+
+  <rect width="1570" height="2160" fill="#f9f9f6"/>
+  <text x="34" y="91" class="title">Matrix Compute Runtime Design</text>
+  <text x="36" y="113" class="node-detail">Submit → decode → pack → compute → writeback → retire</text>
+
+  <g aria-label="Implementation status legend">
+    <path d="M1135 40 H1180" class="flow" marker-end="url(#arrow)"/>
+    <text x="1194" y="45" class="node-detail">Code path present</text>
+    <path d="M1135 66 H1180" class="pending" marker-end="url(#arrow-pending)"/>
+    <text x="1194" y="71" class="node-detail">Pending or abstract handoff</text>
+    <path d="M1135 92 H1180" class="risk" marker-end="url(#arrow-risk)"/>
+    <text x="1194" y="97" class="node-detail">Current compute ABI mismatch</text>
+    <path d="M1135 113 H1180" class="refill" marker-end="url(#arrow-refill)"/>
+    <text x="1194" y="118" class="node-detail refill-note">Refill predictions for later tasks</text>
+  </g>
+
+  <g aria-label="Swimlanes">
+    <rect x="36" y="124" width="1498" height="1868" fill="#fcfdfd"/>
+    <rect x="36" y="124" width="1498" height="64" fill="#e7eef1"/>
+    <rect x="36" y="124" width="1498" height="1868" class="rule"/>
+    <path d="M36 188 H1534 M336 124 V1992 M636 124 V1992 M936 124 V1992 M1236 124 V1992"
+          class="rule"/>
+
+    <text x="53" y="162" class="lane">Process on one machine node</text>
+    <text x="353" y="162" class="lane">Dispatch and scheduler</text>
+    <text x="653" y="162" class="lane">NUMA-local L4</text>
+    <text x="953" y="162" class="lane">Matrix worker</text>
+    <text x="1253" y="162" class="lane">Native SIMD</text>
+
+    <path d="M320 243 H328 V325 H352" class="pending" marker-end="url(#arrow-pending)"/>
+    <path d="M620 325 H628 V407 H652" class="pending" marker-end="url(#arrow-pending)"/>
+    <path d="M786 438 V448 H1086 V458" class="flow" marker-end="url(#arrow)"/>
+    <path d="M786 448 H486 V540" class="pending" marker-end="url(#arrow-pending)"/>
+    <path d="M952 489 H944 V571 H920" class="flow" marker-end="url(#arrow)"/>
+    <path d="M486 602 V657 H652" class="pending" marker-end="url(#arrow-pending)"/>
+    <path d="M786 602 V614 H928 V706" class="flow"/>
+    <path d="M786 688 V706 H1086 V728" class="pending" marker-end="url(#arrow-pending)"/>
+    <path d="M952 759 H944 V841 H620" class="pending" marker-end="url(#arrow-pending)"/>
+    <path d="M486 872 V882 H1086 V892" class="pending" marker-end="url(#arrow-pending)"/>
+    <path d="M952 923 H920" class="flow" marker-end="url(#arrow)"/>
+    <path d="M652 923 H328 V571 H352" class="refill" marker-end="url(#arrow-refill)"/>
+    <path d="M786 954 V964 H1086 V974" class="flow" marker-end="url(#arrow)"/>
+    <path d="M1220 1005 H1228 V1087 H1252" class="flow" marker-end="url(#arrow)"/>
+    <path d="M1386 1118 V1128 H1086" class="flow"/>
+    <path d="M1086 1036 V1128 H486 V1138" class="pending" marker-end="url(#arrow-pending)"/>
+    <path d="M620 1169 H628 V1251 H952" class="pending" marker-end="url(#arrow-pending)"/>
+    <path d="M1220 1251 H1228 V1333 H1252" class="risk" marker-end="url(#arrow-risk)"/>
+    <path d="M1386 1364 V1374 H1086 V1384" class="flow" marker-end="url(#arrow)"/>
+    <path d="M1086 1446 V1456 H486 V1466" class="pending" marker-end="url(#arrow-pending)"/>
+    <path d="M486 1558 V1629 H952" class="pending" marker-end="url(#arrow-pending)"/>
+    <path d="M352 1512 H344 V1686 H486" class="pending"/>
+    <path d="M1086 1660 V1686 H486 V1696" class="pending" marker-end="url(#arrow-pending)"/>
+    <path d="M620 1742 H1528 V1415" class="pending"/>
+    <path d="M1220 1415 H1528 V759 H1220" class="flow" marker-end="url(#arrow)"/>
+    <path d="M486 1788 V1803 H786 V1818" class="pending" marker-end="url(#arrow-pending)"/>
+    <path d="M652 1849 H644 V1931 H320" class="pending" marker-end="url(#arrow-pending)"/>
+    <text x="366" y="914" class="node-detail refill-note">Refill when predicted accesses run low</text>
+    <text x="498" y="1588" class="branch-label">Yes</text>
+    <text x="353" y="1588" class="branch-label">No</text>
+    <text x="507" y="1798" class="branch-label">Yes</text>
+    <text x="643" y="1732" class="branch-label">No</text>
+    <text x="1248" y="1405" class="branch-label">Try next task (inner loop)</text>
+
+    <g aria-label="Matrix API chooses parallel execution">
+      <rect x="52" y="212" width="268" height="62" class="gap"/>
+      <text x="66" y="236" class="node-title">Matrix API</text>
+      <text x="66" y="256" class="node-detail">Choose to run the operation in parallel</text>
+    </g>
+    <g aria-label="Current runtime setup and managed baseline">
+      <rect x="52" y="356" width="268" height="126" class="note"/>
+      <text x="66" y="380" class="node-title">Current runtime</text>
+      <text x="66" y="402" class="node-detail">Startup binds NUMA workers and L4.</text>
+      <text x="66" y="421" class="node-detail">Workers load per-core SIMD kernels.</text>
+      <text x="66" y="440" class="node-detail">Public float Add runs managed.</text>
+      <text x="66" y="459" class="node-detail">PublishMission is a stub.</text>
+    </g>
+    <g aria-label="Dispatch uses round-robin L4 domain selection. Telemetry and scoring are deferred.">
+      <rect x="352" y="294" width="268" height="62" class="node"/>
+      <text x="366" y="313" class="node-title">Dispatch</text>
+      <text x="366" y="330" class="node-detail">Round-robin L4 domain selection</text>
+      <text x="366" y="347" class="node-detail">Telemetry and scoring deferred</text>
+    </g>
+    <g aria-label="Submit the operation to the selected L4 domain">
+      <rect x="652" y="376" width="268" height="62" class="node"/>
+      <text x="666" y="400" class="node-title">Submit operation to L4</text>
+      <text x="666" y="420" class="node-detail">Register the predictor in the domain</text>
+    </g>
+    <g aria-label="The matrix worker requests the next active predictor">
+      <rect x="952" y="458" width="268" height="62" class="node"/>
+      <text x="966" y="495" class="node-title">Request next active predictor</text>
+    </g>
+    <g aria-label="L4 returns an active predictor to the worker when one is available">
+      <rect x="652" y="540" width="268" height="62" class="node"/>
+      <text x="666" y="564" class="node-title">Provide active predictor</text>
+      <text x="666" y="584" class="node-detail">Return it to the worker when available</text>
+    </g>
+    <g aria-label="The predictor internally prepares batches of tasks">
+      <rect x="352" y="540" width="268" height="62" class="gap"/>
+      <text x="366" y="560" class="node-title">Prepare task batches</text>
+      <text x="366" y="578" class="node-detail">Emit an AddressSource group</text>
+      <text x="366" y="594" class="node-detail">PredictMission is abstract</text>
+    </g>
+    <g aria-label="L4 allocates or reuses cache lines and publishes source mappings">
+      <rect x="652" y="626" width="268" height="62" class="node"/>
+      <text x="666" y="650" class="node-title">Publish L4 mappings</text>
+      <text x="666" y="670" class="node-detail">Allocate or reuse, then publish</text>
+    </g>
+    <g aria-label="Startup and publication handoffs are pending">
+      <rect x="52" y="626" width="268" height="90" class="note"/>
+      <text x="66" y="650" class="node-title">Prediction startup</text>
+      <text x="66" y="672" class="node-detail">The first refill needs a trigger.</text>
+      <text x="66" y="691" class="node-detail">Publish tasks after L4 mappings.</text>
+    </g>
+    <g aria-label="The matrix worker claims one task and expands it into local buffers">
+      <rect x="952" y="728" width="268" height="62" class="node"/>
+      <text x="966" y="752" class="node-title">Claim task from predictor</text>
+      <text x="966" y="772" class="node-detail">Expand into worker-local buffers</text>
+    </g>
+    <g aria-label="The predictor's slicer resolves the layout for the worker's batch index">
+      <rect x="352" y="810" width="268" height="62" class="gap"/>
+      <text x="366" y="834" class="node-title">Resolve slice layout</text>
+      <text x="366" y="854" class="node-detail">Look up the batch index in the slicer</text>
+    </g>
+    <g aria-label="The worker calls L4.Map for each operand's AddressSource">
+      <rect x="952" y="892" width="268" height="62" class="node"/>
+      <text x="966" y="916" class="node-title">Request operand mappings</text>
+      <text x="966" y="936" class="node-detail">Pass each AddressSource to L4.Map</text>
+    </g>
+    <g aria-label="L4.Map can request a prediction refill before resolving the original source and returning its handle">
+      <rect x="652" y="892" width="268" height="62" class="node"/>
+      <text x="666" y="916" class="node-title">L4.Map</text>
+      <text x="666" y="936" class="node-detail">Look up and return the L4 handle</text>
+    </g>
+    <g aria-label="The worker fetches the mapped cache line and calls the selected pack kernel if it needs to fill the line">
+      <rect x="952" y="974" width="268" height="62" class="node"/>
+      <text x="966" y="998" class="node-title">Fetch mapped cache line</text>
+      <text x="966" y="1018" class="node-detail">Reuse a ready line or run the fill path</text>
+    </g>
+    <g aria-label="Existing L4 map, fetch, and refill behavior">
+      <rect x="652" y="992" width="268" height="108" class="note"/>
+      <text x="666" y="1016" class="node-title">Map and fetch</text>
+      <text x="666" y="1038" class="node-detail">A refill publishes new mappings.</text>
+      <text x="666" y="1057" class="node-detail">Map looks up the original source.</text>
+      <text x="666" y="1076" class="node-detail">One worker packs. Others wait or reuse.</text>
+    </g>
+    <g aria-label="The C pack kernel fills the L4 cache line when needed">
+      <rect x="1252" y="1056" width="268" height="62" class="node"/>
+      <text x="1266" y="1080" class="node-title">Run C pack kernel</text>
+      <text x="1266" y="1100" class="node-detail">Selected via PackInstruction on a fill</text>
+    </g>
+    <g aria-label="The predictor builds the compute task pack when all operands are ready">
+      <rect x="352" y="1138" width="268" height="62" class="gap"/>
+      <text x="366" y="1162" class="node-title">Build compute task pack</text>
+      <text x="366" y="1182" class="node-detail">Bind ready operands and shared sizes</text>
+    </g>
+    <g aria-label="The worker calls the C compute kernel with the compute task pack">
+      <rect x="952" y="1220" width="268" height="62" class="node"/>
+      <text x="966" y="1239" class="node-title">Invoke C compute kernel</text>
+      <text x="966" y="1257" class="node-detail">Pack and compute share a worker</text>
+      <text x="966" y="1273" class="node-detail">Custom compute routing is pending</text>
+    </g>
+    <g aria-label="The C compute kernel executes the matrix operation">
+      <rect x="1252" y="1302" width="268" height="62" class="risk-node"/>
+      <text x="1266" y="1326" class="node-title">Execute matrix operation</text>
+      <text x="1266" y="1346" class="node-detail abi-note">C# pointer at byte 16, C reads byte 8</text>
+    </g>
+    <g aria-label="The worker reports compute completion to the predictor">
+      <rect x="952" y="1384" width="268" height="62" class="node"/>
+      <text x="966" y="1421" class="node-title">Report compute completion</text>
+    </g>
+    <g aria-label="The predictor checks whether writeback is needed">
+      <polygon points="486,1466 620,1512 486,1558 352,1512" class="gap"/>
+      <text x="486" y="1518" text-anchor="middle" class="node-title">Writeback needed?</text>
+    </g>
+    <g aria-label="The worker runs the writeback job">
+      <rect x="952" y="1598" width="268" height="62" class="gap"/>
+      <text x="966" y="1622" class="node-title">Run writeback job</text>
+      <text x="966" y="1642" class="node-detail">Release L4 handles after their last use</text>
+    </g>
+    <g aria-label="The predictor checks whether all compute and writeback work has finished">
+      <polygon points="486,1696 620,1742 486,1788 352,1742" class="gap"/>
+      <text x="486" y="1738" text-anchor="middle" class="node-title">All work complete?</text>
+      <text x="486" y="1758" text-anchor="middle" class="node-detail">Compute and writeback</text>
+    </g>
+    <g aria-label="L4 removes the completed predictor from its predictor queue">
+      <rect x="652" y="1818" width="268" height="62" class="node"/>
+      <text x="666" y="1842" class="node-title">Remove predictor from queue</text>
+      <text x="666" y="1862" class="node-detail">Completion guard pending</text>
+    </g>
+    <g aria-label="The external caller is notified that the operation is complete">
+      <rect x="52" y="1900" width="268" height="62" class="gap"/>
+      <text x="66" y="1937" class="node-title">Notify caller of completion</text>
+    </g>
+  </g>
+
+  <g aria-label="Proposed extension points for custom operators">
+    <rect x="36" y="2012" width="1498" height="112" class="note"/>
+    <text x="52" y="2035" class="lane">Proposed extension points for custom operators</text>
+    <path d="M536 2046 V2112 M1036 2046 V2112" class="rule"/>
+    <text x="52" y="2064" class="node-title">Register and plan</text>
+    <text x="52" y="2084" class="node-detail">Operand roles, element types, and supported layouts</text>
+    <text x="52" y="2104" class="node-detail">Slice shape, traversal direction, and dependencies</text>
+    <text x="552" y="2064" class="node-title">Pack and compute</text>
+    <text x="552" y="2084" class="node-detail">Reuse a packed format or supply a pack kernel</text>
+    <text x="552" y="2104" class="node-detail">Packed operand views, shared dimensions, and scalars</text>
+    <text x="1052" y="2064" class="node-title">Writeback and completion</text>
+    <text x="1052" y="2084" class="node-detail">Direct output or a writeback or reduction policy</text>
+    <text x="1052" y="2104" class="node-detail">Signal completion after all output is visible</text>
+  </g>
+</svg>

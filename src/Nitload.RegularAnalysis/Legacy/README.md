@@ -22,8 +22,6 @@ applies to the string-regex implementation, not to SIMD work elsewhere in Nitloa
   attribute, and all source-generator files.
 - `GroupIndex.cs`: the former group index/name record.
 - `SourceGenerate.cs`: the unused source-generation entry stub.
-- [Archived debug routines](../../../test/StgSharpDebug/Legacy/TextRegex): the original
-  AST inspection and generated-source preview programs.
 
 Source contents and namespaces are preserved. The generic infrastructure in `../Abstraction/`
 remains active, including the five-link node interface, generic AST, token abstractions,
@@ -34,13 +32,11 @@ as source material for future Pattern-to-NFA lowering.
 
 The project excludes `Legacy/**/*.cs` from `Compile` and retains the files as `None` items.
 They are not copied to build/publish output or packed. The active project no longer references
-Roslyn or packages its assembly as a source generator. Debug routines have the same exclusion
-in their own project and are not called from `Main`.
+Roslyn or packages its assembly as a source generator.
 
 To investigate this implementation again, use a separate experimental project that explicitly
 includes the archived files and supplies the former Roslyn dependencies:
 `Microsoft.CodeAnalysis.CSharp` 4.13.0 and `Microsoft.CodeAnalysis.Analyzers` 3.11.0.
-The debug preview also required Roslyn at runtime and the `StgSharpDebug` friend assembly.
 Re-enabling files is not sufficient to make the unfinished matcher complete.
 
 Historical notes remain in [IR_RETIRED.md](../IR_RETIRED.md) and

@@ -1,5 +1,9 @@
 # Nitload.Native
 
+The C runtime provides platform services and SIMD kernels used by the managed libraries.
+See the [SIMDID specification](../../doc/simd/SIMDID.x86.md) for capability encoding and detection,
+and the [native naming guide](naming.md) for source and symbol conventions.
+
 ## Naming convention
 
 The C implementation uses `nfn` for Nitload Framework Native: exported functions use
@@ -40,16 +44,26 @@ share this platform directory; the most recent native build is the deployed vers
 `NFN_BUILD_OUTPUT_DIR` can override the destination. Managed builds pass their expected
 RID as `NFN_EXPECTED_RID` so an incompatible native target is rejected before deployment.
 
-`StgSharpDebug.csproj` enables `BuildNativeBeforeManaged` and `RequireNativeLibrary`.
-Its build runs the incremental CMake build (`clang-debug` for Debug, `clang-release`
-otherwise), then deploys the native library to the executable's actual `TargetDir`.
-Other managed projects copy an existing native artifact without invoking CMake.
+Managed library builds copy an existing native artifact into their output directory.
 Managed-output staging never copies deployed native files back over the CMake artifact.
 
-To use a prebuilt native artifact, pass `-p:BuildNativeBeforeManaged=false`. A matching
-Clang/Ninja environment and the local GLFW static library are required for native builds.
-Cross-target builds require a matching toolchain/preset; changing a managed platform alone
-does not cross-compile the C library.
+Native builds require a matching Clang/Ninja environment and the local GLFW static library.
+
+## Select a native target with NUKE
+
+Use `CompileNative` to build for another OS or ISA. For example, with a Linux ARM64
+CMake toolchain file available locally, run:
+
+```powershell
+.\build.ps1 CompileNative --target-os linux --target-arch arm64 --toolchain-file path/to/linux-arm64.cmake
+```
+
+On Linux, use `bash build.sh` with the same arguments. `--target-os` and `--target-arch`
+select the native source configuration and default to `auto`. The CMake toolchain
+provides the matching compiler target and platform libraries. NUKE keeps separate
+CMake caches for explicit target and toolchain selections. The default `Compile`
+target uses the host platform for C# and checks that the native artifact targets
+the same platform.
 
 ## clangd in VS Code
 

@@ -2,15 +2,15 @@
 
 # nFramework
 
-nFramework (formerly StgSharp, now also nitload.Framework) is an experimental framework built on .NET for graphics, numerical computing, language analysis, and other performance-sensitive applications. It combines managed C# libraries with a C native runtime, targets .NET 8, and provides Windows and Linux native implementations.
+nFramework (formerly StgSharp, now also nitload.Framework) is an experimental framework built on .NET for graphics, numerical computing, language analysis, and other performance-sensitive applications. It combines managed C# libraries with a C native runtime, targets .NET 10, and provides Windows and Linux native implementations.
 
 ## Overview
 
-nFramework combines managed C# APIs with a C native library. Its current work includes OpenGL bindings and rendering infrastructure, generic matrix and vector types, SIMD-accelerated native kernels, custom allocators and collections, regular-language analysis, and state-oriented UI infrastructure. nFramework targets .NET 8; platform and architecture coverage varies by module, with Windows and Linux as the principal native targets.
+nFramework combines managed C# APIs with a C native library. Its current work includes OpenGL bindings and rendering infrastructure, generic matrix and vector types, SIMD-accelerated native kernels, custom allocators and collections, regular-language analysis, and state-oriented UI infrastructure. Platform and architecture coverage varies by module, with Windows and Linux as the principal native targets.
 
 ## Core Modules
 
-### Nitload.Common
+### [Nitload.Common](src/Nitload.Common/README.md)
 
 The foundational library containing shared functionality:
 
@@ -20,7 +20,7 @@ The foundational library containing shared functionality:
 - **Pipeline and State**: Processing pipelines and reusable state-machine primitives
 - **Environment**: Platform abstraction and system integration
 
-### Nitload.Mathematics (Numeric)
+### [Nitload.Mathematics (Numeric)](src/Nitload.Mathematics/README.md)
 
 Numerics and linear algebra built on top of the core library:
 
@@ -28,7 +28,7 @@ Numerics and linear algebra built on top of the core library:
 - **Numeric Utilities**: Core numeric helpers and algorithms
 - **SIMD-Friendly Kernels**: Data layouts optimized for hardware acceleration
 
-### Nitload.RegularAnalysis
+### [Nitload.RegularAnalysis](src/Nitload.RegularAnalysis/README.md)
 
 Nitload General Regular Analysis (NGRA) infrastructure for recognizing and processing regular languages:
 
@@ -50,7 +50,7 @@ Future string-regex functionality will use .NET `GeneratedRegex`. NGRA will no l
 custom `Span<char>` or SIMD optimizations for string matching; its research focus is generalized
 sequence analysis and, later, weighted relation networks.
 
-### Nitload.Graphics
+### [Nitload.Graphics](src/Nitload.Graphics/README.md)
 
 Managed graphics infrastructure built on Common and Mathematics:
 
@@ -59,7 +59,7 @@ Managed graphics infrastructure built on Common and Mathematics:
 - **Shader Support**: Shader compilation, program management, and shader-generation utilities
 - **Window Integration**: GLFW-based window and input access
 
-### Nitload.Native
+### [Nitload.Native](src/Nitload.Native/README.md)
 
 Native library integration:
 
@@ -68,16 +68,16 @@ Native library integration:
 - **Matrix Kernels**: Optimized matrix computation routines
 - **Platform Runtime**: Native thread and platform support for Windows and Linux
 
-> Note: `Nitload.Script` is planned as a consumer of NGRA and has not started yet. Its existing EXPRESS sources belong to the earlier implementation. `Nitload.Model` is currently an empty placeholder while its design is being reconsidered.
+The [source project index](src/README.md) also covers the UI project, benchmarks, and retained Script, Model, and tools directories.
 
 ## Key Features
 
 ### High-Performance Computing
 
-- **Parallel Matrix Operations**: Multi-threaded matrix computations with optimized scheduling
+- **Matrix Kernels** — Native SIMD kernels for block operations
 - **SIMD Acceleration**: Hardware-optimized vector operations
 - **Memory Management**: Arena, slab, and TLSF (Two-Layer Segregated Fit) allocators
-- **Parallel Runtime**: Dedicated scheduling and worker infrastructure for matrix operations
+- **Parallel Runtime** — NUMA-local cache and matrix worker infrastructure, with end-to-end submission and writeback under development. [Matrix runtime design](doc/matrix/MatrixRuntimeDesign.svg)
 
 #### TLSF Benchmark Snapshot (BenchmarkDotNet)
 
@@ -116,16 +116,16 @@ The benchmark reports normalized time per allocation/free operation. Each iterat
 
 ### Data Processing
 
-- **NGRA**: Regex analysis, intermediate representation, optimization, and source generation
+- **NGRA** — Generic token, syntax-tree, and sequence infrastructure for the planned ε-NFA execution model
 - **EXPRESS (legacy/inactive)**: The repository retains an earlier experimental EXPRESS parser/compiler under `Nitload.Script`
 - **Script (planned)**: A future language layer intended to build on NGRA; development has not started
 
 ## Requirements
 
-- .NET 8.0 or later
+- .NET 10 SDK
 - Windows 10/11 or Linux
 - x64 or ARM64 architecture
-- OpenGL 3.3+ support
+- OpenGL 3.3+ support for graphics applications
 
 ## Installation
 
@@ -133,10 +133,10 @@ nFramework is currently in development and requires compilation from source. **N
 
 ### Prerequisites
 
-- CMake 3.16 or later
+- CMake with support for version 6 presets
 - Clang and a Ninja-compatible build environment for the supported C targets
 - **Windows (optional)**: Visual Studio may open the provided `.vcxproj` for navigation and editing
-- .NET 8.0 SDK or later
+- .NET 10 SDK
 - Git for source code retrieval
 
 ### Building from Source
@@ -144,8 +144,8 @@ nFramework is currently in development and requires compilation from source. **N
 1. **Clone the repository**:
 
    ```bash
-   git clone https://github.com/Nitload-NSI/StgSharp.git
-   cd StgSharp
+   git clone https://github.com/Nitload-NSI/nFramework.git
+   cd nFramework
    ```
 
 2. **Build the native library (recommended toolchain)**:
@@ -157,13 +157,15 @@ nFramework is currently in development and requires compilation from source. **N
 
    The supplied presets use Clang with Ninja and place native output under the repository's platform-specific `bin` directory. Use `clang-debug` for a debug build.
 
-3. **Build the managed projects**:
+3. **Build a managed project directly**:
 
    ```bash
-   dotnet build Nitload.sln
+   dotnet build src/Nitload.Mathematics/Nitload.Mathematics.csproj -c Release
    ```
 
-   Managed library builds copy an existing native binary into their output directory. Build `Nitload.Native` first when native functionality is required. The `StgSharpDebug` executable is an exception: its project enables an incremental CMake build before managed compilation and requires the native DLL for the normal runtime path.
+   Managed library builds copy an existing native binary into their output directory. Build `Nitload.Native` first when native functionality is required.
+
+   Open the [core solution](nFramework.slnx) in Visual Studio.
 
 ### Build Configuration
 
@@ -227,11 +229,13 @@ allocator.Free(handle);
 
 ## Documentation
 
-### Technical Documentation
-
-- [TLSF Allocator](doc/InroductionToTLSF.md) - Arena layout, allocation behavior, and benchmark methodology
-- [Native Library Build](src/Nitload.Native/README.md) - Native build and source-layout notes
-- [Native Library Naming](src/Nitload.Native/naming.md) - Native library file naming conventions
+- [Technical documentation index](doc/README.md) links the memory, matrix, and SIMD documents.
+- [Memory](doc/README.md#memory) covers L4 caching and the TLSF allocator.
+- [Matrix runtime](doc/README.md#matrix-runtime) links the current implementation and the proposed execution flow.
+- [SIMDID](doc/simd/SIMDID.x86.md) specifies capability encoding and the x86-64 profile.
+- [Source projects](src/README.md), [tests and experiments](test/README.md), and [development tools](tools/README.md) link to their individual READMEs.
+- [Repository skills](skills/README.md) provides the README authoring skill and its installation instructions.
+- [Native library build](src/Nitload.Native/README.md) and [native naming conventions](src/Nitload.Native/naming.md) cover the C runtime.
 
 ## Contributing
 

@@ -15,9 +15,11 @@ internal static class MatrixLayoutGuard
         VerifySize<MatrixSimdInstruction>(4);
         VerifySize<MatrixPackToL4Configuration>(8);
         VerifySize<L4.AddressSource>(24);
-        VerifySize<MatrixParallelSource>(24);
-        VerifySize<MatrixParallelSourceArray>(96);
-        VerifySize<MatrixParallelTask>(128);
+        VerifySize<MatrixPredictedSource>(16);
+        VerifySize<MatrixParallelTaskDescription>(64);
+        VerifySize<MatrixComputeOperand>(16);
+        VerifySize<MatrixComputeOperandArray>(64);
+        VerifySize<MatrixParallelTask>(112);
         VerifySize<MatrixComputeContext>(MatrixComputeContextPointerCount * IntPtr.Size);
     }
 

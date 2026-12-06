@@ -12,7 +12,7 @@ using System.Threading;
 
 namespace Nitload.Mathematics.Numeric.Runtime
 {
-    public static unsafe partial class MatrixParallel
+    public static partial class MatrixParallel
     {
 
         private static (L4 Domain, int NumaId)[] _dispatchDomains = [];

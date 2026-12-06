@@ -3,8 +3,8 @@ project(Nitload.Native LANGUAGES C)
 
 include(${CMAKE_CURRENT_LIST_DIR}/ExternalLibs.cmake OPTIONAL)
 
-set(NFN_TARGET_OS "auto" CACHE STRING "Target OS identifier: auto, windows, linux, macos, ios, android, unknown")
-set_property(CACHE NFN_TARGET_OS PROPERTY STRINGS auto windows linux macos ios android unknown)
+set(NFN_TARGET_OS "auto" CACHE STRING "Target OS identifier: auto, windows, linux")
+set_property(CACHE NFN_TARGET_OS PROPERTY STRINGS auto windows linux)
 
 set(NFN_TARGET_ARCH "auto" CACHE STRING "Target ISA identifier: auto, x86_64, arm64, riscv64, ppc64le")
 set_property(CACHE NFN_TARGET_ARCH PROPERTY STRINGS auto x86_64 arm64 riscv64 ppc64le)
@@ -16,6 +16,13 @@ nfn_resolve_target_identifiers(
   NFN_RESOLVED_OS_DEFINE
   NFN_RESOLVED_ARCH_NAME
   NFN_RESOLVED_ARCH_DEFINE)
+
+nfn_normalize_os_identifier("auto" NFN_TOOLCHAIN_OS_NAME _unused_os_define)
+nfn_normalize_arch_identifier("auto" NFN_TOOLCHAIN_ARCH_NAME _unused_arch_define)
+if(NOT NFN_RESOLVED_OS_NAME STREQUAL NFN_TOOLCHAIN_OS_NAME OR
+   NOT NFN_RESOLVED_ARCH_NAME STREQUAL NFN_TOOLCHAIN_ARCH_NAME)
+  message(FATAL_ERROR "Native target ${NFN_RESOLVED_OS_NAME}/${NFN_RESOLVED_ARCH_NAME} does not match the CMake toolchain target ${NFN_TOOLCHAIN_OS_NAME}/${NFN_TOOLCHAIN_ARCH_NAME}. Select a matching CMake toolchain and use a separate build directory.")
+endif()
 
 # CONFIGURE_DEPENDS makes CMake reconfigure when files are added or removed,
 # so native sources, headers, and templates need no per-file CMake edits.

@@ -38,16 +38,13 @@ namespace Nitload.Mathematics.Numeric.Linear
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void SequentialOperation(
                             MatrixParallelTask* task,
+                            MatrixSimdInstruction instruction,
                             long count
         )
         {
-            MatrixElementType elementType = task->ElementType;
-            MatrixParallelThread[] pool;
-            MkProc op = (MkProc)NumericalModule.GlobalContext.
-                mat_mk[elementType.IntrinsicNode].
-                Get(task->ComputeInstruction);
             if ((count <= 256) || !MatrixParallel.IsParallelMeaningful)
             {
+                MkProc op = NumericalModule.GlobalContext.GetMultiKernelMatrixComputeHandle(instruction);
                 op(task);
                 return;
             }

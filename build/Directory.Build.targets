@@ -1,0 +1,3 @@
+<Project>
+  <!-- Keep the framework's native build and deployment targets out of the NUKE project. -->
+</Project>

@@ -11,15 +11,7 @@ using TLSF = Nitload.Common.HighPerformance.Memory.TwoLayerSegregatedFitAllocato
 
 namespace Nitload.Mathematics.Numeric.Runtime
 {
-    [InlineArray(256)]
-    internal struct MatrixSchedulerBufferFragment
-    {
-
-        public MatrixParallelTask Task;
-
-    }
-
-    internal abstract unsafe class MatrixParallelScheduler : IL4Predictor<MatrixParallelTask>, IDisposable
+    internal abstract unsafe class MatrixParallelScheduler : IL4Predictor, IDisposable
     {
 
         protected const int MissionAwaitingPublication = -1;
@@ -28,20 +20,18 @@ namespace Nitload.Mathematics.Numeric.Runtime
         protected const int MissionQueueFull = 0;
         protected const int MissionReserved = 1;
 
-        private readonly MatrixParallelTask* _currentPack;
+        private MatrixParallelTaskDescription* _predictedTasks;
 
-        private readonly int _capacity;
+        private int _capacity;
         private int _predictionCompleted;
         private int _syncCursor;
         private readonly Lock _consumeLock = new();
 
-        private long _completedMissionCount;
+        private ulong _completedMissionCount;
 
-        private long _consumeCursor;
-        private long _predictCursor;
-        private long _pubCursor;
-
-        protected MatrixParallelScheduler() { }
+        private ulong _consumeCursor;
+        private ulong _predictCursor;
+        private ulong _pubCursor;
 
         public int Id { get; set; }
 
@@ -52,27 +42,52 @@ namespace Nitload.Mathematics.Numeric.Runtime
 
         public abstract int PredictMission(in Span<L4.AddressSource> RequiredBuffer);
 
-        public bool TryGetNextMission(out MatrixParallelTask mission)
+        internal bool TryGetNextMission(Span<L4.AddressSource> sources, out ulong batchIndex)
         {
+            ArgumentOutOfRangeException.ThrowIfLessThan(sources.Length, MatrixParallelTaskDescription.SourceCount);
+            MatrixParallelTaskDescription description;
             lock (_consumeLock)
             {
-                long cursor = _consumeCursor;
-                if (cursor == Volatile.Read(ref _pubCursor))
+                batchIndex = _consumeCursor;
+                if (batchIndex == Volatile.Read(ref _pubCursor))
                 {
-                    mission = default;
                     return false;
                 }
-                mission = _currentPack[cursor % _capacity];
-                Volatile.Write(ref _consumeCursor, cursor + 1);
-                return true;
+                // Copy the record before the producer can reuse its slot.
+                description = _predictedTasks[batchIndex % (uint)_capacity];
+                Volatile.Write(ref _consumeCursor, batchIndex + 1);
             }
+
+            Span<ulong> packDescriptions = stackalloc ulong[MatrixParallelTaskDescription.SourceCount];
+            packDescriptions.Clear();
+            GetPackDescriptions(batchIndex, packDescriptions);
+            for (int i = 0; i < packDescriptions.Length; i++)
+            {
+                ref readonly MatrixPredictedSource source = ref description[i];
+                sources[i] = source.Address == 0 ? default : source.ToAddressSource(packDescriptions[i]);
+            }
+            return true;
+        }
+
+        internal MatrixSimdInstruction BuildComputeTask(
+            ulong batchIndex, ReadOnlySpan<nuint> mappedAddresses, out MatrixParallelTask task)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(mappedAddresses.Length, MatrixParallelTask.OperandCount);
+            task = default;
+            MatrixSimdInstruction instruction = ConfigureComputeTask(batchIndex, ref task);
+            for (int i = 0; i < MatrixParallelTask.OperandCount; i++) {
+                if (mappedAddresses[i] != 0) {
+                    task.Buffer[i].Address = mappedAddresses[i];
+                }
+            }
+            return instruction;
         }
 
         internal void Init(TLSF.Handle handle, int capacity)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
             _capacity = capacity;
-            _currentPack = (MatrixParallelTask*)(ulong)handle.Address;
+            _predictedTasks = (MatrixParallelTaskDescription*)(ulong)handle.Address;
         }
 
         internal void ReportMissionCompleted()
@@ -91,37 +106,63 @@ namespace Nitload.Mathematics.Numeric.Runtime
             _ = Interlocked.Exchange(ref _predictionCompleted, 1);
         }
 
-        protected abstract void InitTaskDescription(MatrixParallelTask* task);
+        protected abstract void InitTaskDescription(ulong batchIndex, ref MatrixParallelTaskDescription task);
 
-        protected void PublishCurrentMission()
+        /// <summary>
+        ///   Resolves the pack descriptions for this batch's operand slices. The predictor
+        ///   and workers may call this concurrently and must produce the same descriptions.
+        /// </summary>
+        protected abstract void GetPackDescriptions(ulong batchIndex, Span<ulong> descriptions);
+
+        protected abstract MatrixSimdInstruction ConfigureComputeTask(ulong batchIndex, ref MatrixParallelTask task);
+
+        /// <summary>
+        ///   Advances the cursor that limits which missions workers can acquire.
+        ///   Call from the prediction producer after the corresponding L4 mappings are visible.
+        /// </summary>
+        internal void AdvancePublishedCursor(int count)
         {
-            if (_pubCursor == _predictCursor) {
-                throw new InvalidOperationException("No mission has been reserved.");
+            ArgumentOutOfRangeException.ThrowIfNegative(count);
+            if ((ulong)count > _predictCursor - _pubCursor) {
+                throw new ArgumentOutOfRangeException(nameof(count), "Cannot advance past the predicted missions.");
             }
-
-            Volatile.Write(ref _pubCursor, _predictCursor);
+            Volatile.Write(ref _pubCursor, _pubCursor + (ulong)count);
         }
 
         /// <summary>
-        ///   Reserves a slot for the single producer. The mission is not visible until published.
+        ///   Caches one batch's sources and returns its L4 requests for prediction.
+        ///   The batch is claimable only after its mappings have been published.
         /// </summary>
-        protected int TryReserveMission(out MatrixParallelTask* task)
+        protected int TryReserveMission(Span<L4.AddressSource> requiredBuffer, out int sourceCount)
         {
-            task = null;
+            sourceCount = 0;
             if (IsFullyPredicted) {
                 return MissionPredictionCompleted;
             }
-            long cursor = _predictCursor;
-            if (cursor != _pubCursor) {
+            ulong batchIndex = _predictCursor;
+            if (batchIndex != _pubCursor) {
                 return MissionAwaitingPublication;
             }
-            if (cursor - Volatile.Read(ref _consumeCursor) >= _capacity) {
+            if (batchIndex - Volatile.Read(ref _consumeCursor) >= (uint)_capacity) {
                 return MissionQueueFull;
             }
 
-            task = &_currentPack[cursor % _capacity];
-            InitTaskDescription(task);
-            _predictCursor = cursor + 1;
+            ulong nextCursor = checked(batchIndex + 1);
+            MatrixParallelTaskDescription task = default;
+            InitTaskDescription(batchIndex, ref task);
+
+            Span<ulong> packDescriptions = stackalloc ulong[MatrixParallelTaskDescription.SourceCount];
+            packDescriptions.Clear();
+            GetPackDescriptions(batchIndex, packDescriptions);
+            for (int i = 0; i < packDescriptions.Length; i++)
+            {
+                ref readonly MatrixPredictedSource source = ref task[i];
+                if (source.Address != 0) {
+                    requiredBuffer[sourceCount++] = source.ToAddressSource(packDescriptions[i]);
+                }
+            }
+            _predictedTasks[batchIndex % (uint)_capacity] = task;
+            _predictCursor = nextCursor;
             return MissionReserved;
         }
 

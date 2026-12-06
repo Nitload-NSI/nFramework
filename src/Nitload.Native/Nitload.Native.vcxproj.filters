@@ -120,7 +120,7 @@
     </Library>
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\..\doc\SIMDID.x86.md">
+    <None Include="..\..\doc\simd\SIMDID.x86.md">
       <Filter>Document</Filter>
     </None>
     <None Include="naming.md">
