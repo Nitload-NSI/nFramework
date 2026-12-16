@@ -107,14 +107,18 @@ namespace Nitload.Mathematics.Numeric
 
         internal MatrixKernel<T>* Buffer => (MatrixKernel<T>*)_buffer.BufferPointer;
 
+        internal MatrixSize Size => _size;
+
         protected internal int KernelColumnLength => _size.KernelColumnLength;
 
         protected internal int KernelRowLength => _size.KernelRowLength;
 
+        protected internal long KernelCount => _size.KernelColumnLength * (long)_size.KernelRowLength;
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public unsafe ref MatrixKernel<T> GetMatrixKernel(
-                                          int x,
-                                          int y
+        public ref MatrixKernel<T> GetMatrixKernel(
+                                   int x,
+                                   int y
         )
         {
             return ref (_boarder.IsInBuffer(x, y, in _size) ?

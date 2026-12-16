@@ -17,8 +17,8 @@
   </Target>
 
   <!-- ════════════════════════════════════════════════════════ -->
-  <!--  编译后：把 C# 输出拷贝到 bin/<rid>/ 目录                 -->
-  <!--  替代原来的 xcopy PostBuild                               -->
+  <!-- Copy C# outputs to bin/<rid>/ after the build. -->
+  <!-- This replaces the previous xcopy post-build step. -->
   <!-- ════════════════════════════════════════════════════════ -->
   <Target Name="CopyOutputToBuildDir"
           AfterTargets="Build"
@@ -26,7 +26,7 @@
 
     <MakeDir Directories="$(ManagedBuildDir)" />
 
-    <!-- 拷贝所有编译输出（DLL + PDB + XML + deps.json） -->
+    <!-- Copy managed build outputs, including DLL, PDB, XML, and deps.json files. -->
     <ItemGroup>
       <!-- Native artifacts flow from CMake to hosts only. Never copy an old deployed DLL
            back over the authoritative CMake output, including pre-rename artifacts. -->
@@ -43,8 +43,8 @@
   </Target>
 
   <!-- ════════════════════════════════════════════════════════ -->
-  <!--  调试时：从 bin/<rid>/ 拷贝 native DLL 到项目输出目录   -->
-  <!--  这样 F5 调试时 P/Invoke 能找到 native                   -->
+  <!-- Copy the native library from bin/<rid>/ to the project output directory -->
+  <!-- so P/Invoke can find it when debugging with F5. -->
   <!-- ════════════════════════════════════════════════════════ -->
   <Target Name="CopyNativeToProjectOutput"
           AfterTargets="Build"
@@ -54,13 +54,13 @@
     <Error Text="Native library not found at $(NativeBuildDir)$(NativeFileName). Build Nitload.Native with CMake, or enable BuildNativeBeforeManaged."
            Condition="'$(RequireNativeLibrary)'=='true' And !Exists('$(NativeBuildDir)$(NativeFileName)')" />
 
-    <!-- native 库文件 -->
+    <!-- Native library file -->
     <ItemGroup>
       <_NativeLibFile Include="$(NativeBuildDir)$(NativeFileName)"
                       Condition="Exists('$(NativeBuildDir)$(NativeFileName)')" />
     </ItemGroup>
 
-    <!-- Debug 模式下还拷贝符号文件 -->
+    <!-- Also copy symbols for debug configurations. -->
     <ItemGroup Condition="$(Configuration.Contains('Debug'))">
       <_NativeSymFile Include="$(NativeBuildDir)$(NativeSymbolFileName)"
                       Condition="Exists('$(NativeBuildDir)$(NativeSymbolFileName)')" />

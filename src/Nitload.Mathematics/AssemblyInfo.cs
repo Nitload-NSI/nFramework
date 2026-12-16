@@ -14,4 +14,3 @@ global using System.Threading;
 using System.Runtime.CompilerServices;
 
 [assembly: InternalsVisibleTo("Nitload.Graphics")]
-[assembly: InternalsVisibleTo("StgSharpDebug")]

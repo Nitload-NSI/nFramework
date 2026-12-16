@@ -6,6 +6,7 @@
 // -----------------------------------------------------------------------------
 
 using Nitload.Mathematics.Numeric;
+using Nitload.Mathematics.Numeric.Linear;
 using System;
 using System.Collections;
 using System.Collections.Generic;

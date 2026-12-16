@@ -16,4 +16,9 @@
 
 - [SIMDID and its x86-64 profile](simd/SIMDID.x86.md) defines capability encoding, detection, matching, and serialization.
 
+## User Interface
+
+- [VSS architecture](vss/VSS_Arch.md) explains state ownership, view lifetime, and how commands and snapshots flow.
+- [VSS design](vss/VSS_Design.md) describes the proposed prototype, acceptance scenario, and verification cases.
+
 Use the [source project index](../src/README.md) for project-specific build and source notes.

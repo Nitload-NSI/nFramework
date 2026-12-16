@@ -6,6 +6,7 @@
 // -----------------------------------------------------------------------------
 
 using Nitload.Mathematics.Numeric;
+using Nitload.Mathematics.Numeric.Linear;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;

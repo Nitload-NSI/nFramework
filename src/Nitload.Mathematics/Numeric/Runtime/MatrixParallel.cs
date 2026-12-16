@@ -8,12 +8,9 @@
 using Nitload.Common.Collections;
 using Nitload.Common.HighPerformance.Memory;
 using Nitload.Common.HighPerformance.ProcessorAbstraction;
-using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-
-using TLSF = Nitload.Common.HighPerformance.Memory.TwoLayerSegregatedFitAllocator;
 
 namespace Nitload.Mathematics.Numeric.Runtime
 {
@@ -21,8 +18,6 @@ namespace Nitload.Mathematics.Numeric.Runtime
     {
 
         private static bool _meaningful;
-
-        private static FrozenDictionary<int, TLSF> _taskCache = FrozenDictionary<int, TLSF>.Empty;
 
         // private static CapacityFixedStack<MatrixParallelThread> _retiredThreads;
 
@@ -46,10 +41,6 @@ namespace Nitload.Mathematics.Numeric.Runtime
                 thread.Dispose();
             });
             _workRegion.Dispose();
-            foreach (TLSF allocator in _taskCache.Values) {
-                allocator.Dispose();
-            }
-            _taskCache = FrozenDictionary<int, TLSF>.Empty;
 
             ContextCount = 0;
             IsInitialized = false;
@@ -96,8 +87,6 @@ namespace Nitload.Mathematics.Numeric.Runtime
                 () => new(), p.CacheSize, p.CacheSizeLayout
              );
 #pragma warning restore CA2000
-            Dictionary<int, TLSF> taskCache = [];
-            List<(L4 Domain, int NumaId)> domains = [];
             (L4 Domain, int NumaId)[] dispatchDomains;
 
             try
@@ -137,43 +126,22 @@ namespace Nitload.Mathematics.Numeric.Runtime
 
                 manager.RetireByOrder(SimdComparer.Instance, p.RuntimeRole);
 
+                HashSet<int> dispatchNumaIds = [];
+                List<(L4 Domain, int NumaId)> domains = [];
                 manager.ForeachThread(thread => {
                     if (!thread.CanAcceptDispatch ||
                         thread.BindedL4 is not { } l4 ||
                         thread.BindedNumaNode is not { } node ||
-                        taskCache.ContainsKey(node.NumaNodeId)) {
+                        !dispatchNumaIds.Add(node.NumaNodeId)) {
                         return;
                     }
 
-                    int numaId = node.NumaNodeId;
-                    nuint taskSize = (nuint)Unsafe.SizeOf<MatrixParallelTaskDescription>();
-                    nuint byteSize = taskSize * 8192;
-                    void* address = Numa.Alloc(numaId, byteSize);
-                    if (address == null) {
-                        throw new OutOfMemoryException();
-                    }
-                    UnmanagedMemoryProperty memory = new((nuint)address, byteSize, 16, numaId);
-                    try
-                    {
-                        taskCache.Add(numaId, new TLSF(memory, taskSize * 2048,
-                            static memory => Numa.Free((void*)memory.Address, memory.BindedNuma,
-                                                       unchecked((nuint)memory.Size))));
-                    }
-                    catch
-                    {
-                        Numa.Free(address, numaId, byteSize);
-                        throw;
-                    }
-                    domains.Add((l4, numaId));
+                    domains.Add((l4, node.NumaNodeId));
                 });
                 dispatchDomains = [.. domains];
-                _taskCache = taskCache.ToFrozenDictionary();
             }
             catch
             {
-                foreach (TLSF allocator in taskCache.Values) {
-                    allocator.Dispose();
-                }
                 manager.Dispose();
                 throw;
             }

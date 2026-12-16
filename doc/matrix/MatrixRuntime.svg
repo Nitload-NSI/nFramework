@@ -62,7 +62,7 @@
   <text x="53" y="201" class="small">Once per runtime</text>
   <path d="M186 163 v55" class="axis"/>
   <text x="207" y="176" class="subject mono">NumericalModule → MatrixParallel.Init</text>
-  <text x="207" y="203" class="detail">Create NUMA domains, L4 and task allocators</text>
+  <text x="207" y="203" class="detail">Set up L4 dispatch domains by NUMA node</text>
   <path d="M545 189 h45" class="flow" marker-end="url(#arrow)"/>
   <text x="612" y="176" class="subject mono">MatrixParallelThread</text>
   <text x="612" y="203" class="detail">Bind workers and load per-core SIMD functions</text>
@@ -99,7 +99,7 @@
   <text x="201" y="288" class="lane">Matrix API</text>
   <text x="201" y="307" class="small">Operator and slicer</text>
   <text x="471" y="288" class="lane">Dispatch and scheduler</text>
-  <text x="471" y="307" class="small">Mission ring and cursors</text>
+  <text x="471" y="307" class="small">Prediction and consumption cursors</text>
   <text x="741" y="288" class="lane">NUMA-local L4</text>
   <text x="741" y="307" class="small">Predictor queue, Swiss table, TLSF</text>
   <text x="1011" y="288" class="lane">Matrix worker</text>
@@ -115,7 +115,6 @@
   <path d="M1248 403 V705 H1227 V729" class="flow" marker-end="url(#arrow)"/>
   <path d="M440 479 H466" class="pending" marker-end="url(#arrow-pending)"/>
   <path d="M738 479 H712" class="flow" marker-end="url(#arrow)"/>
-  <path d="M589 510 V534" class="pending" marker-end="url(#arrow-pending)"/>
   <path d="M859 510 V534" class="flow" marker-end="url(#arrow)"/>
   <path d="M859 596 V623" class="flow" marker-end="url(#arrow)"/>
   <path d="M738 655 H712" class="pending" marker-end="url(#arrow-pending)"/>
@@ -166,17 +165,12 @@
   <g aria-label="PredictMission">
   <rect x="468" y="447" width="242" height="63" class="gap"/>
   <text x="481" y="470" class="subject mono">PredictMission</text>
-  <text x="481" y="489" class="small amber">Abstract source and task description</text>
+  <text x="481" y="489" class="small amber">Generate L4 requests (pending)</text>
   </g>
   <g aria-label="Predict()">
   <rect x="738" y="447" width="242" height="63" class="node"/>
   <text x="751" y="470" class="subject mono">Predict()</text>
   <text x="751" y="489" class="small">Collect AddressSource keys</text>
-  </g>
-  <g aria-label="TryReserveMission">
-  <rect x="468" y="536" width="242" height="60" class="node"/>
-  <text x="481" y="559" class="subject mono">TryReserveMission</text>
-  <text x="481" y="578" class="small">Stage one mission in the ring</text>
   </g>
   <g aria-label="Allocate or reuse blocks">
   <rect x="738" y="536" width="242" height="60" class="node"/>

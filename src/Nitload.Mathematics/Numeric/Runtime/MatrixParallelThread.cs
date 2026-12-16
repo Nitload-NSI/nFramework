@@ -70,7 +70,7 @@ namespace Nitload.Mathematics.Numeric.Runtime
              *    into worker-local storage. Map and fetch each active source.
              * 4. Build the compute task with the ready operands, select the kernel, execute it,
              *    release its L4 handles, and report completion to the scheduler.
-             * 5. After the mission queue is empty, attempt to drop the predictor under its
+             * 5. When no published missions remain, attempt to drop the predictor under its
              *    async handle, then check for another current predictor. Once this scan ends,
              *    load any newly registered contexts and restore the idle priority and state.
              *

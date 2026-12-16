@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="760" viewBox="0 0 1240 760" role="img" aria-labelledby="title description">
+  <title id="title">VSS architecture overview</title>
+  <desc id="description">Views submit commands to a single-writer State and observe committed snapshots. State invokes Services, which post device callbacks back as State inputs. Infrastructure provides scheduling, resource leases, and attach and detach scopes.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#52627a"/>
+    </marker>
+    <marker id="arrow-blue" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#315cbb"/>
+    </marker>
+    <marker id="arrow-green" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#287c67"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #24334a; }
+      .title { font-size: 25px; font-weight: 700; }
+      .subtitle { font-size: 14px; fill: #5b6b82; }
+      .group-title { font-size: 17px; font-weight: 700; }
+      .group-note { font-size: 12px; fill: #5b6b82; }
+      .node-title { font-size: 14px; font-weight: 600; }
+      .node-note { font-size: 11px; fill: #5b6b82; }
+      .label { font-size: 12px; font-weight: 600; fill: #465772; }
+      .infra-title { font-size: 15px; font-weight: 700; }
+      .infra-item { font-size: 13px; font-weight: 600; }
+      .flow { fill: none; stroke: #52627a; stroke-width: 2; marker-end: url(#arrow); }
+      .command { fill: none; stroke: #315cbb; stroke-width: 2.4; marker-end: url(#arrow-blue); }
+      .callback { fill: none; stroke: #287c67; stroke-width: 2.4; marker-end: url(#arrow-green); }
+      .support { fill: none; stroke: #8a96a8; stroke-width: 1.6; stroke-dasharray: 5 6; }
+      .label-bg { fill: #ffffff; stroke: #e0e6ee; stroke-width: 1; }
+    </style>
+  </defs>
+
+  <rect width="1240" height="760" rx="18" fill="#f7f9fc"/>
+  <text x="40" y="46" class="title">VSS architecture</text>
+  <text x="40" y="70" class="subtitle">View · State · Service, supported by shared Infrastructure</text>
+
+  <rect x="40" y="96" width="1160" height="126" rx="14" fill="#fff8e8" stroke="#d7a640" stroke-width="1.5"/>
+  <text x="64" y="125" class="infra-title">Infrastructure</text>
+  <text x="64" y="147" class="group-note">Shared runtime facilities; applications may provide their own implementations.</text>
+  <rect x="390" y="119" width="220" height="64" rx="10" fill="#fff" stroke="#d7a640" stroke-width="1.3"/>
+  <text x="500" y="147" text-anchor="middle" class="infra-item">Schedulers / dispatch</text>
+  <text x="500" y="166" text-anchor="middle" class="node-note">Consumer-specific execution</text>
+  <rect x="650" y="119" width="220" height="64" rx="10" fill="#fff" stroke="#d7a640" stroke-width="1.3"/>
+  <text x="760" y="147" text-anchor="middle" class="infra-item">Resource leases</text>
+  <text x="760" y="166" text-anchor="middle" class="node-note">Buffers, frames, textures</text>
+  <rect x="910" y="119" width="250" height="64" rx="10" fill="#fff" stroke="#d7a640" stroke-width="1.3"/>
+  <text x="1035" y="147" text-anchor="middle" class="infra-item">Attach / detach scopes</text>
+  <text x="1035" y="166" text-anchor="middle" class="node-note">Subscriptions and lifetimes</text>
+
+  <path d="M 500 222 V 258 H 220 V 292" class="support"/>
+  <path d="M 760 222 V 258 H 620 V 292" class="support"/>
+  <path d="M 1035 222 V 258 H 1020 V 292" class="support"/>
+  <circle cx="220" cy="292" r="4" fill="#8a96a8"/>
+  <circle cx="620" cy="292" r="4" fill="#8a96a8"/>
+  <circle cx="1020" cy="292" r="4" fill="#8a96a8"/>
+
+  <rect x="40" y="292" width="360" height="330" rx="14" fill="#edf3ff" stroke="#4269bc" stroke-width="1.6"/>
+  <text x="64" y="326" class="group-title">View</text>
+  <text x="64" y="348" class="group-note">Declares needs, reads local snapshots, submits intent</text>
+  <rect x="88" y="378" width="264" height="78" rx="10" fill="#fff" stroke="#7b96d0" stroke-width="1.3"/>
+  <text x="220" y="410" text-anchor="middle" class="node-title">CameraPanel</text>
+  <text x="220" y="432" text-anchor="middle" class="node-note">Local draft and presentation</text>
+  <rect x="88" y="486" width="264" height="78" rx="10" fill="#fff" stroke="#7b96d0" stroke-width="1.3"/>
+  <text x="220" y="518" text-anchor="middle" class="node-title">TTY session</text>
+  <text x="220" y="540" text-anchor="middle" class="node-note">Late attach; same State</text>
+  <text x="220" y="594" text-anchor="middle" class="node-note">Views may detach without stopping the task</text>
+
+  <rect x="440" y="292" width="360" height="330" rx="14" fill="#f0edff" stroke="#7358b5" stroke-width="1.6"/>
+  <text x="464" y="326" class="group-title">State</text>
+  <text x="464" y="348" class="group-note">Single writer; committed observable snapshots</text>
+  <rect x="500" y="378" width="240" height="78" rx="10" fill="#fff" stroke="#927cc9" stroke-width="1.3"/>
+  <text x="620" y="410" text-anchor="middle" class="node-title">CameraState</text>
+  <text x="620" y="432" text-anchor="middle" class="node-note">Authoritative committed values</text>
+  <rect x="500" y="500" width="240" height="78" rx="10" fill="#fff" stroke="#927cc9" stroke-width="1.3"/>
+  <text x="620" y="532" text-anchor="middle" class="node-title">PropagationExecutor</text>
+  <text x="620" y="554" text-anchor="middle" class="node-note">Orders commands and input events</text>
+
+  <rect x="840" y="292" width="360" height="330" rx="14" fill="#eaf7f2" stroke="#36856f" stroke-width="1.6"/>
+  <text x="864" y="326" class="group-title">Service</text>
+  <text x="864" y="348" class="group-note">Device and business operations; owns raw data</text>
+  <rect x="892" y="378" width="256" height="78" rx="10" fill="#fff" stroke="#76ad9b" stroke-width="1.3"/>
+  <text x="1020" y="410" text-anchor="middle" class="node-title">CameraService</text>
+  <text x="1020" y="432" text-anchor="middle" class="node-note">Camera control and frame source</text>
+  <rect x="892" y="486" width="256" height="78" rx="10" fill="#fff" stroke="#76ad9b" stroke-width="1.3"/>
+  <text x="1020" y="518" text-anchor="middle" class="node-title">StageService</text>
+  <text x="1020" y="540" text-anchor="middle" class="node-note">Motion control and device status</text>
+  <text x="1020" y="594" text-anchor="middle" class="node-note">Services outlive individual views</text>
+
+  <path d="M 500 397 C 465 370, 420 370, 352 397" class="flow"/>
+  <rect x="378" y="357" width="112" height="25" rx="6" class="label-bg"/>
+  <text x="434" y="374" text-anchor="middle" class="label">snapshot</text>
+
+  <path d="M 352 443 C 410 466, 447 527, 500 530" class="command"/>
+  <path d="M 352 525 C 407 525, 445 543, 500 543" class="command"/>
+  <rect x="375" y="474" width="115" height="25" rx="6" class="label-bg"/>
+  <text x="432" y="491" text-anchor="middle" class="label">commands</text>
+
+  <path d="M 740 405 C 790 405, 832 405, 892 405" class="flow"/>
+  <path d="M 740 438 C 795 460, 835 515, 892 515" class="flow"/>
+  <rect x="770" y="372" width="84" height="25" rx="6" class="label-bg"/>
+  <text x="812" y="389" text-anchor="middle" class="label">calls</text>
+  <rect x="790" y="473" width="84" height="25" rx="6" class="label-bg"/>
+  <text x="832" y="490" text-anchor="middle" class="label">calls</text>
+
+  <path d="M 1020 564 V 650 H 620 V 578" class="callback"/>
+  <rect x="748" y="636" width="150" height="25" rx="6" class="label-bg"/>
+  <text x="823" y="653" text-anchor="middle" class="label">device callbacks as inputs</text>
+
+  <path d="M 620 500 V 456" class="flow"/>
+  <rect x="630" y="464" width="124" height="25" rx="6" class="label-bg"/>
+  <text x="692" y="481" text-anchor="middle" class="label">commit snapshot</text>
+
+  <text x="40" y="716" class="subtitle">State and Services continue independently of attached Views; Infrastructure supplies scheduling, resource, and lifetime mechanisms.</text>
+</svg>

@@ -16,4 +16,5 @@ global using System.Threading;
 [assembly: InternalsVisibleTo("Nitload.Graphics")]
 [assembly: InternalsVisibleTo("Nitload.Mathematics")]
 [assembly: InternalsVisibleTo("Nitload.Benchmark")]
-[assembly: InternalsVisibleTo("StgSharpDebug")]
+
+[assembly: InternalsVisibleTo("Nitload.Common.L4.Validation")]

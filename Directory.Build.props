@@ -1,7 +1,7 @@
 <Project>
 
-  <!-- ═════════════════════════════���══════════════════════════ -->
-  <!--  全局属性：所有 C# 项目共享                               -->
+  <!-- ════════════════════════════════════════════════════════ -->
+  <!-- Global properties shared by all C# projects -->
   <!-- ════════════════════════════════════════════════════════ -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -18,8 +18,8 @@
   </PropertyGroup>
 
   <!-- ════════════════════════════════════════════════════════ -->
-  <!--  Configuration × Platform 属性                          -->
-  <!--  在这里统一定义，各项目 csproj 不再重复                    -->
+  <!-- Configuration and platform properties -->
+  <!-- Individual projects inherit these settings. -->
   <!-- ════════════════════════════════════════════════════════ -->
   <PropertyGroup Condition="$(Configuration.Contains('Debug'))">
     <Optimize>False</Optimize>
@@ -40,18 +40,18 @@
   </PropertyGroup>
 
   <!-- ════════════════════════════════════════════════════════ -->
-  <!--  路径约定                                                -->
+  <!-- Path conventions -->
   <!-- ════════════════════════════════════════════════════════ -->
   <PropertyGroup>
-    <!-- 解决方案根目录（自动向上查找本文件来确定） -->
+    <!-- Find the solution root by searching upward for this file. -->
     <SolutionRoot>$([MSBuild]::GetDirectoryNameOfFileAbove($(MSBuildProjectDirectory), 'Directory.Build.props'))\</SolutionRoot>
 
-    <!-- native 库名称 -->
+    <!-- Native library name -->
     <NativeLibName>Nitload.Native</NativeLibName>
   </PropertyGroup>
 
   <!-- ════════════════════════════════════════════════════════ -->
-  <!--  OS / Arch 检测（编译机器，用于本地调试）                  -->
+  <!-- Host OS and build architecture for local debugging -->
   <!-- ════════════════════════════════════════════════════════ -->
   <PropertyGroup>
     <IsWindows Condition="$([MSBuild]::IsOSPlatform('Windows'))">true</IsWindows>
@@ -63,26 +63,26 @@
     <_OsTag Condition="'$(IsOSX)'=='true'">osx</_OsTag>
   </PropertyGroup>
 
-  <!-- C# 的 $(Platform) 就是 x64 / ARM64，直接用来拼 RID -->
+  <!-- Use the C# platform (x64 or ARM64) to form the runtime identifier (RID). -->
   <PropertyGroup>
-    <!-- 把 ARM64 统一成小写 arm64，x64 保持不变 -->
+    <!-- Use lowercase architecture tags (x64 and arm64). -->
     <_ArchTag Condition="'$(Platform)'=='x64'">x64</_ArchTag>
     <_ArchTag Condition="'$(Platform)'=='ARM64'">arm64</_ArchTag>
     <_ArchTag Condition="'$(_ArchTag)'==''">x64</_ArchTag>
 
-    <!-- 当前编译的 RID -->
+    <!-- RID for the current build -->
     <BuildRid>$(_OsTag)-$(_ArchTag)</BuildRid>
 
-    <!-- 托管项目分层输出目录 -->
+    <!-- Per-RID output directory for managed projects -->
     <ManagedBuildDir>$(SolutionRoot)bin\$(BuildRid)\</ManagedBuildDir>
 
-    <!-- CMake native 最终二进制输出目录 -->
+    <!-- Output directory for native binaries built by CMake -->
     <NativeBuildDir>$(SolutionRoot)bin\$(BuildRid)\</NativeBuildDir>
   </PropertyGroup>
 
   <!-- ════════════════════════════════════════════════════════ -->
-  <!--  Native 文件名后缀（跨平台）                              -->
-  <!-- ══════════════════════════��═════════════════════════════ -->
+  <!-- Platform-specific native file name suffixes -->
+  <!-- ════════════════════════════════════════════════════════ -->
   <PropertyGroup>
     <_NativePrefix Condition="'$(_OsTag)'!='win'">lib</_NativePrefix>
     <_NativePrefix Condition="'$(_OsTag)'=='win'"></_NativePrefix>
@@ -100,7 +100,7 @@
   </PropertyGroup>
 
   <!-- ════════════════════════════════════════════════════════ -->
-  <!--  OS 条件编译符号                                         -->
+  <!-- OS-specific conditional compilation symbols -->
   <!-- ════════════════════════════════════════════════════════ -->
   <PropertyGroup Condition="'$(IsWindows)'=='true'">
     <DefineConstants>$(DefineConstants);WINDOWS</DefineConstants>

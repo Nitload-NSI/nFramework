@@ -1,7 +1,7 @@
 # Nitload.UserInterface
 
-State-oriented UI infrastructure organized around the View, State, and Service design. The project also contains a Roslyn incremental generator for panel-state bindings and command handling.
+Nitload.UserInterface is a proposed C# library for applications that keep running while views attach and detach.
 
-- [Framework](Framework) contains the view, state, and service types.
-- [Panel state sample](Sample/PanelStateSample.cs) shows how the attributes and generated bindings are used together.
-- [VSS architecture](VSS_Arch.md), [VSS type design](VSS_TypeFramework.md), and the [generator architecture](Generator/PanelStateIncrementalGenerator.Architecture.md) describe the design in more detail.
+- Start with the [View, State, Service architecture](../../doc/vss/VSS_Arch.md) for component responsibilities and the role of the singleton `StateHost`.
+- Review the [VSS design](../../doc/vss/VSS_Design.md) for proposed interfaces, acceptance criteria, and open decisions.
+- See the [generator notes](Generator/PanelStateIncrementalGenerator.Architecture.md) for the proposed panel-state bindings.

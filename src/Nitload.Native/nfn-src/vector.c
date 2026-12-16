@@ -1,3 +1,6 @@
+#include "nfn_target.h"
+#if NFN_IS_ARCH(NFN_ARCH_X86_64)
+
 #include "nfn_intrinsic.h"
 #include "nfn_internal.h"
 
@@ -31,3 +34,5 @@ INTERNAL void NFN_DECL f32_normalize(VEC_SEGMENT(float) *restrict source,
         __m128 b_inv_length = _mm_rsqrt_ps(b_length_sq);
         target->f32_x[0]    = _mm_mul_ps(b_orthogonal, b_inv_length);
 }
+
+#endif

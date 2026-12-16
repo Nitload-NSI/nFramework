@@ -28,26 +28,4 @@ namespace Nitload.Mathematics.Numeric.Runtime
         public readonly ushort OpCode;
 
     }
-
-    [StructLayout(LayoutKind.Explicit, Size = 8)]
-    public readonly struct MatrixPackToL4Configuration
-    {
-
-        [FieldOffset(0)]
-        public readonly uint SourceStride;
-        [FieldOffset(4)]
-        public readonly ushort XToFetch;
-        [FieldOffset(6)]
-        public readonly ushort YToFetch;
-
-        public MatrixPackToL4Configuration() { }
-
-        public MatrixPackToL4Configuration(uint sourceStride, ushort xToFetch, ushort yToFetch)
-        {
-            SourceStride = sourceStride;
-            XToFetch = xToFetch;
-            YToFetch = yToFetch;
-        }
-
-    }
 }

@@ -154,10 +154,13 @@
       <text x="966" y="752" class="node-title">Claim task from predictor</text>
       <text x="966" y="772" class="node-detail">Expand into worker-local buffers</text>
     </g>
-    <g aria-label="The predictor's slicer resolves the layout for the worker's batch index">
-      <rect x="352" y="810" width="268" height="62" class="gap"/>
-      <text x="366" y="834" class="node-title">Resolve slice layout</text>
-      <text x="366" y="854" class="node-detail">Look up the batch index in the slicer</text>
+    <g aria-label="Implemented. MatrixSlicer resolves a batch index to a kernel offset, rectangular slice dimensions and source stride.">
+      <rect x="352" y="810" width="268" height="62" class="node"/>
+      <text x="366" y="830" class="node-title">Build slice description</text>
+      <circle cx="599" cy="824" r="8" fill="#27766e"/>
+      <path d="M595 824 l3 3 5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="366" y="848" class="node-detail">Batch index → kernel offset</text>
+      <text x="366" y="864" class="node-detail">Rows, columns and source stride</text>
     </g>
     <g aria-label="The worker calls L4.Map for each operand's AddressSource">
       <rect x="952" y="892" width="268" height="62" class="node"/>

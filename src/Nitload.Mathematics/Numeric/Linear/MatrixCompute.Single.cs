@@ -5,6 +5,7 @@
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
 
+using Nitload.Mathematics.Numeric.Linear;
 using System;
 
 namespace Nitload.Mathematics.Numeric
