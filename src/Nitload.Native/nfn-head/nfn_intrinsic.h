@@ -120,7 +120,7 @@ typedef struct nfn_L4_address_source {
 
 typedef struct nfn_mat_fragment {
         union {
-                nfn_L4_handle         handle;
+                nfn_L4_handle handle;
                 struct {
                         uint64_t profile;
                         void    *ptr;
@@ -130,33 +130,23 @@ typedef struct nfn_mat_fragment {
         uint32_t offset;
 } nfn_mat_fragment;
 
-typedef struct matrix_task {
-        union {
-                struct {
-                        nfn_mat_fragment buffer[4];
-                        uint64_t         reversed[2];
-                        M128             scalar_pack;
-                };
-                struct {
-                        M512 Lo;
-                        M512 Hi;
-                } mask;
-        };
-} matrix_task;
+typedef struct matrix_rectangle_stride {
+        uint32_t column_length;
+        uint32_t row_length;
+        uint64_t source_stride;
+} matrix_rectangle_stride;
 
-#define MAT_TASK(T) matrix_task
+_Static_assert(sizeof(nfn_L4_address_source) == 24 && offsetof(nfn_L4_address_source, size) == 8 &&
+                       offsetof(nfn_L4_address_source, pack_instruction) == 12 &&
+                       offsetof(nfn_L4_address_source, address) == 16,
+               "L4 address source layout mismatch");
 
-_Static_assert(sizeof(nfn_L4_address_source) == 24 &&
-               offsetof(nfn_L4_address_source, size) == 8 &&
-               offsetof(nfn_L4_address_source, pack_instruction) == 12 &&
-               offsetof(nfn_L4_address_source, address) == 16, "L4 address source layout mismatch");
-_Static_assert(sizeof(matrix_task) == 128, "matrix_parallel_task_package size mismatch");
-
-typedef void(NFN_DECL *UNI_MK_PROC)(matrix_task *task);
+typedef void(NFN_DECL *UNI_MK_PROC)(void **buffer, uint32_t *axis_width, uint32_t *axis_batch,
+                                    __m256 *scalar_pack);
 typedef void(NFN_DECL *UNI_SK_PROC)(mat_kernel const *left, mat_kernel const *right,
                                     mat_kernel *restrict ans, uint64_t        scalar);
-typedef void(NFN_DECL *UNI_IO_PROC)(nfn_L4_address_source *external_mem,
-                                    void *destination, uint32_t destination_size);
+typedef void(NFN_DECL *UNI_IO_PROC)(nfn_L4_address_source *external_mem, void *destination,
+                                    matrix_rectangle_stride *rectangle_range);
 
 typedef void(NFN_DECL *VECTORNORMALIZEPROC)(VEC_SEGMENT(float) * source,
                                             VEC_SEGMENT(float) * target);
@@ -194,14 +184,14 @@ typedef struct nfn_intrinsic {
 } nfn_intrinsic;
 
 typedef enum mat_proc_index {
-        Add          = 0,
-        Fill         = 1,
-        ScalarMul    = 2,
-        Sub          = 3,
-        Transpose    = 4,
-        ClearPanel   = 5,
-        Fma          = 6,
-        Pivot        = 7,
+        Add        = 0,
+        Fill       = 1,
+        ScalarMul  = 2,
+        Sub        = 3,
+        Transpose  = 4,
+        ClearPanel = 5,
+        Fma        = 6,
+        Pivot      = 7,
 } mat_proc_index;
 typedef enum mat_io_proc_index {
         No_op     = 0,

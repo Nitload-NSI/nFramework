@@ -77,10 +77,10 @@ namespace Nitload.Common.HighPerformance.Memory
                     while (hash_mask != 0)
                     {
                         int index = BitOperations.TrailingZeroCount(hash_mask);
-                        KeyValuePair* bucket = &buckets[begin];
-                        if ((bucket + index)->Key == key)
+                        KeyValuePair* bucket = &buckets[begin * WindowSize + index];
+                        if (bucket->Key == key)
                         {
-                            (bucket + index)->Value = value;
+                            bucket->Value = value;
                             return true;
                         }
                         hash_mask &= ~(1 << index);
@@ -90,13 +90,13 @@ namespace Nitload.Common.HighPerformance.Memory
                         int index = BitOperations.TrailingZeroCount(empty_mask);
                         if (first_tomb_idx < 0)
                         {
-                            KeyValuePair* bucket = &buckets[begin];
+                            KeyValuePair* bucket = &buckets[begin * WindowSize + index];
                             bucket->Key = key;
                             bucket->Value = value;
                             ((byte*)control_bytes_ptr)[index] = target_hash;
                         } else
                         {
-                            KeyValuePair* bucket = &buckets[first_tomb_group];
+                            KeyValuePair* bucket = &buckets[first_tomb_group * WindowSize + first_tomb_idx];
                             bucket->Key = key;
                             bucket->Value = value;
                             ((byte*)(control_bytes + first_tomb_group))[first_tomb_idx] = target_hash;
@@ -109,7 +109,7 @@ namespace Nitload.Common.HighPerformance.Memory
                 }
                 if (first_tomb_idx >= 0)
                 {
-                    KeyValuePair* bucket = &buckets[first_tomb_group];
+                    KeyValuePair* bucket = &buckets[first_tomb_group * WindowSize + first_tomb_idx];
                     bucket->Key = key;
                     bucket->Value = value;
                     ((byte*)(control_bytes + first_tomb_group))[first_tomb_idx] = target_hash;
@@ -144,11 +144,11 @@ namespace Nitload.Common.HighPerformance.Memory
                     while (mask != 0)
                     {
                         int index = BitOperations.TrailingZeroCount(mask);
-                        KeyValuePair* bucket = &buckets[begin];
-                        if ((bucket + index)->Key == key)
+                        KeyValuePair* bucket = &buckets[begin * WindowSize + index];
+                        if (bucket->Key == key)
                         {
                             ((byte*)(control_bytes + begin))[index] = (byte)SwissControl.Deleted;
-                            value = (bucket + index)->Value;
+                            value = bucket->Value;
                             delete_count++;
                             return true;
                         }
@@ -203,10 +203,10 @@ namespace Nitload.Common.HighPerformance.Memory
                     while (mask != 0)
                     {
                         int index = BitOperations.TrailingZeroCount(mask);
-                        KeyValuePair* bucket = &buckets[begin];
-                        if ((bucket + index)->Key == key)
+                        KeyValuePair* bucket = &buckets[begin * WindowSize + index];
+                        if (bucket->Key == key)
                         {
-                            value = (bucket + index)->Value;
+                            value = bucket->Value;
                             return true;
                         }
                         mask &= ~(1 << index);

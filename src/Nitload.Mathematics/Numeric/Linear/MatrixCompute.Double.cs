@@ -14,8 +14,6 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Tasks;
 
-using unsafe MkProc = delegate* unmanaged[Cdecl]<Nitload.Mathematics.Numeric.Runtime.MatrixParallelTask*, void>;
-
 namespace Nitload.Mathematics.Numeric
 {
     public static unsafe partial class MatrixCompute { }

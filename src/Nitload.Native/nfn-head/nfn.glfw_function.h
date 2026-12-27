@@ -7,9 +7,6 @@
 
 #include "../lib/glfw/glfw3.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 typedef struct GLFWFunctionTable {
         GLFWcursor *(*glfwCreateCursor)(const GLFWimage *image, int xhot, int yhot);
         GLFWcursor *(*glfwCreateStandardCursor)(int shape);
@@ -143,8 +140,5 @@ typedef struct GLFWFunctionTable {
         void (*glfwWindowHintString)(int hint, const char *value);
         int (*glfwWindowShouldClose)(GLFWwindow *window);
 } GLFWFunctionTable;
-#ifdef __cplusplus
-}
-#endif
 
 #endif

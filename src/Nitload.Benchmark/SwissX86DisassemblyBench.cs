@@ -26,7 +26,8 @@ namespace Nitload.Benchmark
         private byte* _writeBuffer;
         private L4.AddressSource _hitKey;
         private L4.AddressSource _missKey;
-        private ulong _value;
+        private L4.CacheLineMetadata* _value;
+        private int _deleteCount;
 
         [GlobalSetup]
         public void Setup()
@@ -34,15 +35,18 @@ namespace Nitload.Benchmark
             if (!Sse42.X64.IsSupported)
                 throw new PlatformNotSupportedException("The Swiss X86 disassembly probe requires x64 SSE4.2.");
 
-            _buffer = (byte*)NativeMemory.AlignedAlloc((nuint)L4.BufferSize, 64);
+            _buffer = (byte*)NativeMemory.AlignedAlloc(
+                (nuint)(L4.BufferSize + ResidentCount * sizeof(L4.CacheLineMetadata)), 64);
             if (_buffer == null)
                 throw new OutOfMemoryException("Could not allocate Swiss disassembly buffers.");
 
             _table = L4.SwissTable.Create(_buffer);
+            L4.CacheLineMetadata* metadata = (L4.CacheLineMetadata*)(_buffer + L4.BufferSize);
+            _deleteCount = 0;
             for (int index = 0; index < ResidentCount; index++)
             {
                 if (!L4.SwissWriterX86.TryAddOrSet(_table.WriteBufferForLockFreeBenchmark,
-                                                   MakeKey(index), (ulong)index + 1))
+                                                   MakeKey(index), metadata + index, ref _deleteCount))
                     throw new InvalidOperationException($"Failed to seed Swiss key {index}.");
             }
 
@@ -51,15 +55,15 @@ namespace Nitload.Benchmark
             _writeBuffer = _table.WriteBufferForLockFreeBenchmark;
             for (int index = 0; index < ResidentCount; index++)
             {
-                if (!L4.SwissWriterX86.TryAddOrSet(_writeBuffer, MakeKey(index), (ulong)index + 1))
+                if (!L4.SwissWriterX86.TryAddOrSet(_writeBuffer, MakeKey(index), metadata + index, ref _deleteCount))
                     throw new InvalidOperationException($"Failed to seed inactive Swiss key {index}.");
             }
 
             _hitKey = MakeKey(ResidentCount / 2);
             _missKey = MakeKey(ResidentCount + 1);
-            _value = 0x1234_5678;
+            _value = metadata;
 
-            if (!L4.SwissReaderX86.TryGet(_readBuffer, _hitKey, out _) ||
+            if (!L4.SwissReaderX86.TryGet(_readBuffer, _hitKey, out var hit) || hit != metadata + ResidentCount / 2 ||
                 L4.SwissReaderX86.TryGet(_readBuffer, _missKey, out _))
                 throw new InvalidOperationException("Swiss reader setup validation failed.");
         }
@@ -87,14 +91,14 @@ namespace Nitload.Benchmark
         [Benchmark]
         public bool RawWriterUpsertExisting()
         {
-            return L4.SwissWriterX86.TryAddOrSet(_writeBuffer, _hitKey, _value);
+            return L4.SwissWriterX86.TryAddOrSet(_writeBuffer, _hitKey, _value, ref _deleteCount);
         }
 
         [Benchmark]
         public bool RawWriterRemoveAndReinsert()
         {
-            return L4.SwissWriterX86.TryRemove(_writeBuffer, _hitKey, out ulong previousValue) &&
-                   L4.SwissWriterX86.TryAddOrSet(_writeBuffer, _hitKey, previousValue);
+            return L4.SwissWriterX86.TryRemove(_writeBuffer, _hitKey, out var previousValue, ref _deleteCount) &&
+                   L4.SwissWriterX86.TryAddOrSet(_writeBuffer, _hitKey, previousValue, ref _deleteCount);
         }
 
         [Benchmark]
@@ -118,7 +122,7 @@ namespace Nitload.Benchmark
         [Benchmark]
         public bool TableWriterRemoveAndReinsert()
         {
-            return _table.TryRemove(_hitKey, out ulong previousValue) &&
+            return _table.TryRemove(_hitKey, out var previousValue) &&
                    _table.TryAddOrSet(_hitKey, previousValue);
         }
 

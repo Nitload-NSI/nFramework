@@ -73,14 +73,7 @@ namespace Nitload.Common.HighPerformance.Memory
             private int _current_offset = 0;
             private int _visited_group = 0;
 
-            public KeyValuePair* Current
-            {
-                get
-                {
-                    KeyValuePair* bucket = &_buckets[_current_group * WindowSize + CurrentOffset];
-                    return bucket;
-                }
-            }
+            public readonly KeyValuePair* Current => &_buckets[CurrentOffset];
 
             public readonly int CurrentOffset => (_current_group * WindowSize) + _current_offset;
 

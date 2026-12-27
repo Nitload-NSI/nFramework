@@ -5,7 +5,6 @@
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
 
-using Nitload.Common.HighPerformance.Memory;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -15,8 +14,6 @@ namespace Nitload.Mathematics.Numeric.Runtime
 {
     internal unsafe struct MatrixComputeContext : ISimdContext
     {
-
-        private const int NativeComputeTaskSize = 128;
 
         public delegate *unmanaged[Cdecl]<char *, int, int> city_hash_simplify; // city_hash_simplify
         public delegate *unmanaged[Cdecl]<int, ulong> factorial_simd; // factorial_simd
@@ -31,25 +28,14 @@ namespace Nitload.Mathematics.Numeric.Runtime
             Unsafe.SkipInit(out this);
         }
 
-        public readonly delegate *unmanaged[Cdecl]<MatrixParallelTask *, void>
-        GetMultiKernelMatrixComputeHandle(
-        MatrixSimdInstruction instruction
-        )
+        public readonly MatrixComputeProc GetMultiKernelMatrixComputeHandle(MatrixSimdInstruction instruction)
         {
-            if (sizeof(MatrixParallelTask) != NativeComputeTaskSize) {
-                throw new NotSupportedException("Native matrix compute kernels still use the previous task layout.");
-            }
-            return (delegate * unmanaged[Cdecl]<MatrixParallelTask *, void>)
-                        mat_mk[instruction.TypeCode][instruction.OpCode];
+            throw new NotSupportedException("Native matrix compute kernels do not yet support the four-pointer ABI.");
         }
 
-        public readonly delegate *unmanaged[Cdecl]<L4.AddressSource *, void*, uint, void>
-                                  GetMultiKernelMatrixPackHandle(
-                                  MatrixSimdInstruction instruction
-        )
+        public readonly MatrixPackProc GetMultiKernelMatrixPackHandle(MatrixSimdInstruction instruction)
         {
-            return (delegate* unmanaged[Cdecl]<L4.AddressSource*, void*, uint, void>)
-                        mat_io[instruction.TypeCode][instruction.OpCode];
+            return (MatrixPackProc)mat_io[instruction.TypeCode][instruction.OpCode];
         }
 
         void ISimdContext.InitBySIMDID(

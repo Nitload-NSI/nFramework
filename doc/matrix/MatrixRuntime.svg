@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1570" height="1498" viewBox="0 0 1570 1498"
      role="img" xml:lang="en" aria-labelledby="title description">
   <title id="title">Matrix Compute Runtime</title>
-  <desc id="description">Time runs down the swimlanes from submission through decode, pack, compute, writeback, and retire. The same mission worker handles pack and compute. Solid arrows show source-level paths, dashed arrows show pending or abstract handoffs, and red marks the native compute ABI mismatch. The bottom inset illustrates possible overlap across workers.</desc>
+  <desc id="description">Follow one matrix batch from pinned storage through mixed-radix prediction and consumption. Direct operands bypass L4. Cached operands share a rectangular fill before the worker calls a four-pointer kernel. Amber marks pending publication and write-back. Red marks the guarded built-in compute path. The inset shows possible overlap across workers.</desc>
   <defs>
     <style>
       text { font-family: "Segoe UI", Arial, sans-serif; fill: #172a3b; }
@@ -52,7 +52,7 @@
   <path d="M1163 70 h42" class="pending" marker-end="url(#arrow-pending)"/>
   <text x="1220" y="74" class="small">Abstract or pending handoff</text>
   <path d="M1163 95 h42" class="risk" marker-end="url(#arrow-risk)"/>
-  <text x="1220" y="99" class="small">Call with an ABI mismatch</text>
+  <text x="1220" y="99" class="small">Native integration blocked</text>
   <path d="M1163 120 h42" class="refill" marker-end="url(#arrow-refill)"/>
   <text x="1220" y="124" class="small">Refill for later missions</text>
   </g>
@@ -113,17 +113,21 @@
   <path d="M980 374 H1006" class="flow" marker-end="url(#arrow)"/>
   <path d="M859 403 V445" class="pending" marker-end="url(#arrow-pending)"/>
   <path d="M1248 403 V705 H1227 V729" class="flow" marker-end="url(#arrow)"/>
-  <path d="M440 479 H466" class="pending" marker-end="url(#arrow-pending)"/>
+  <path d="M440 479 H466" class="flow" marker-end="url(#arrow)"/>
   <path d="M738 479 H712" class="flow" marker-end="url(#arrow)"/>
   <path d="M859 510 V534" class="flow" marker-end="url(#arrow)"/>
   <path d="M859 596 V623" class="flow" marker-end="url(#arrow)"/>
   <path d="M738 655 H712" class="pending" marker-end="url(#arrow-pending)"/>
-  <path d="M589 687 V699 H968 V755 H1006" class="flow" marker-end="url(#arrow)"/>
+  <path d="M589 687 V699 H968 V755 H1006" class="pending" marker-end="url(#arrow-pending)"/>
   <path d="M1129 780 V803" class="flow" marker-end="url(#arrow)"/>
   <path d="M1008 835 H982" class="flow" marker-end="url(#arrow)"/>
   <path d="M980 826 H988 V469 H982" class="refill" marker-end="url(#arrow-refill)"/>
   <path d="M1129 865 V893" class="flow" marker-end="url(#arrow)"/>
   <path d="M1250 928 H1276" class="flow" marker-end="url(#arrow)"/>
+  <path d="M1250 835 H1257 V981 H1196 V1009" class="flow" marker-end="url(#arrow)"/>
+  <text x="1278" y="828" class="subject">Direct access</text>
+  <text x="1278" y="847" class="small">Keep the source address.</text>
+  <text x="1278" y="864" class="small">Skip Map and FetchSync.</text>
   <path d="M1129 963 V1009" class="flow" marker-end="url(#arrow)"/>
   <path d="M1250 1044 H1276" class="risk" marker-end="url(#arrow-risk)"/>
   <path d="M1129 1077 V1123" class="pending" marker-end="url(#arrow-pending)"/>
@@ -136,8 +140,8 @@
   <g aria-label="Submit">
   <g aria-label="Submit matrix operation">
   <rect x="198" y="345" width="242" height="58" class="gap"/>
-  <text x="211" y="368" class="subject">Submit matrix operation</text>
-  <text x="211" y="387" class="small amber">Operands, output, and shape rules</text>
+  <text x="211" y="368" class="subject">Pin storage and plan slots</text>
+  <text x="211" y="387" class="small amber">Operator owns pins until completion</text>
   </g>
   <g aria-label="PublishMission">
   <rect x="468" y="345" width="242" height="58" class="gap"/>
@@ -156,16 +160,17 @@
   </g>
   </g>
   <g aria-label="Decode and publish">
-  <g aria-label="MatrixSlicer&lt;T&gt;">
+  <g aria-label="Operand projection">
   <rect x="198" y="447" width="242" height="63" class="node"/>
-  <text x="211" y="470" class="subject mono">MatrixSlicer&lt;T&gt;</text>
-  <text x="211" y="489" class="small">Batch index → block region</text>
-  <text x="211" y="505" class="small">Scheduler integration is pending</text>
+  <text x="211" y="470" class="subject mono">MatrixSlicer.Project</text>
+  <text x="211" y="489" class="small">Axis positions → source rectangle</text>
+  <text x="211" y="505" class="small">Wave count sets cache capacity</text>
   </g>
   <g aria-label="PredictMission">
-  <rect x="468" y="447" width="242" height="63" class="gap"/>
+  <rect x="468" y="447" width="242" height="63" class="node"/>
   <text x="481" y="470" class="subject mono">PredictMission</text>
-  <text x="481" y="489" class="small amber">Generate L4 requests (pending)</text>
+  <text x="481" y="489" class="small">Claim and decode a batch index</text>
+  <text x="481" y="505" class="small">Emit only slots with prefetch</text>
   </g>
   <g aria-label="Predict()">
   <rect x="738" y="447" width="242" height="63" class="node"/>
@@ -177,9 +182,9 @@
   <text x="751" y="559" class="subject">Allocate or reuse blocks</text>
   <text x="751" y="578" class="small">Populate the inactive Swiss table</text>
   </g>
-  <g aria-label="AdvancePublishedCursor">
+  <g aria-label="Pending mission publication">
   <rect x="468" y="625" width="242" height="62" class="gap"/>
-  <text x="481" y="648" class="subject mono">AdvancePublishedCursor</text>
+  <text x="481" y="648" class="subject mono">Advance _pubCursor</text>
   <text x="481" y="667" class="small amber">Make the mission visible to workers</text>
   </g>
   <g aria-label="SwapBuffers">
@@ -191,22 +196,34 @@
   <text x="1008" y="539" class="detail">At the low watermark, Map calls</text>
   <text x="1008" y="557" class="detail">Predict() for later missions.</text>
   <text x="1008" y="584" class="small amber">The initial refill still needs a caller.</text>
+  <g aria-label="Slot and instruction semantics">
+    <rect x="198" y="536" width="242" height="151" fill="#eef4f3" stroke="#c7d5dd"/>
+    <text x="211" y="559" class="subject">Four operand slots</text>
+    <text x="211" y="582" class="small">OperandMask marks occupied slots.</text>
+    <text x="211" y="603" class="small">None = 0xFFFFFFFF, not zero.</text>
+    <text x="211" y="630" class="small">Prediction compacts requests.</text>
+    <text x="211" y="650" class="small">Consumption preserves slot order</text>
+    <text x="211" y="670" class="small">and leaves gaps at address zero.</text>
+  </g>
+  <text x="1008" y="626" class="subject amber">Direct-only batches</text>
+  <text x="1008" y="648" class="small amber">Zero requests end L4 prediction.</text>
+  <text x="1008" y="667" class="small amber">These batches still need publication.</text>
   </g>
   <g aria-label="Pack">
   <g aria-label="TryGetNextMission">
   <rect x="1008" y="731" width="242" height="49" class="node"/>
   <text x="1021" y="754" class="subject mono">TryGetNextMission</text>
-  <text x="1021" y="773" class="small">Claim a published mission</text>
+  <text x="1021" y="773" class="small">CAS claim below _pubCursor</text>
   </g>
   <g aria-label="Map">
   <rect x="738" y="805" width="242" height="60" class="node"/>
   <text x="751" y="828" class="subject mono">Map</text>
   <text x="751" y="847" class="small">Read published table, return handle</text>
   </g>
-  <g aria-label="Map each source">
+  <g aria-label="Choose direct or cached access for each occupied slot">
   <rect x="1008" y="805" width="242" height="60" class="node"/>
-  <text x="1021" y="828" class="subject">Map each source</text>
-  <text x="1021" y="847" class="small">Resolve the handle to an L4 address</text>
+  <text x="1021" y="828" class="subject">Inspect each occupied slot</text>
+  <text x="1021" y="847" class="small">Map only if prefetch is not None</text>
   </g>
   <text x="751" y="922" class="subject">Per-block fetch state</text>
   <text x="751" y="946" class="detail">Not fetched → Fetching → Ready</text>
@@ -214,35 +231,49 @@
   <rect x="1008" y="895" width="242" height="68" class="node"/>
   <text x="1021" y="918" class="subject mono">FetchSync</text>
   <text x="1021" y="937" class="small">One worker packs, others wait</text>
-  <text x="1021" y="953" class="small">Write L4 addresses into the mission</text>
+  <text x="1021" y="953" class="small">Keep the mapped cache-line base</text>
   </g>
   <g aria-label="Pack function mat_io">
   <rect x="1278" y="895" width="242" height="68" class="node"/>
-  <text x="1291" y="918" class="subject">Pack function mat_io</text>
-  <text x="1291" y="937" class="small">Dispatch by PackInstruction</text>
-  <text x="1291" y="953" class="small">Source, destination, capacity</text>
+  <text x="1291" y="918" class="subject">Pack a source rectangle</text>
+  <text x="1291" y="937" class="small">Source, destination, rectangle*</text>
+  <text x="1291" y="953" class="small">Dimensions and stride in kernels</text>
   </g>
   </g>
   <g aria-label="Compute">
   <g aria-label="Resolve compute function">
   <rect x="1008" y="1011" width="242" height="66" class="node"/>
-  <text x="1021" y="1034" class="subject">Resolve compute function</text>
-  <text x="1021" y="1053" class="small">func_ptr(&amp;mission)</text>
-  <text x="1021" y="1069" class="small">Call on the same worker</text>
+  <text x="1021" y="1034" class="subject">Invoke the local SIMD kernel</text>
+  <text x="1021" y="1053" class="small">Worker resolves the instruction</text>
+  <text x="1021" y="1069" class="small">using its own SIMD context.</text>
   </g>
   <g aria-label="Multi-block kernel mat_mk">
   <rect x="1278" y="1011" width="242" height="66" class="risk-node"/>
-  <text x="1291" y="1034" class="subject">Multi-block kernel mat_mk</text>
-  <text x="1291" y="1053" class="small red">Address offset differs from C#</text>
-  <text x="1291" y="1069" class="small">C# uses byte 16, C reads byte 8</text>
+  <text x="1291" y="1034" class="subject">Built-in compute path</text>
+  <text x="1291" y="1053" class="small">C header matches the four pointers.</text>
+  <text x="1291" y="1069" class="small red">Default lookup still throws.</text>
   </g>
-  <text x="1291" y="1094" class="small">Both task structs are 128 bytes</text>
+  <rect x="198" y="1011" width="782" height="66" fill="#eef4f3" stroke="#c7d5dd"/>
+  <text x="211" y="1035" class="subject mono">MatrixComputeProc</text>
+  <text x="211" y="1058" class="small">Cdecl · four pointers</text>
+  <text x="414" y="1035" class="subject mono">nuint*</text>
+  <text x="414" y="1058" class="small">4 slot addresses</text>
+  <text x="550" y="1035" class="subject mono">uint*</text>
+  <text x="550" y="1058" class="small">4 slice widths</text>
+  <text x="681" y="1035" class="subject mono">uint*</text>
+  <text x="681" y="1058" class="small">4 axis batch counts</text>
+  <text x="864" y="1035" class="subject mono">M256*</text>
+  <text x="864" y="1058" class="small">32 scalar bytes</text>
   </g>
   <g aria-label="Writeback">
   <g aria-label="Commit output">
   <rect x="1008" y="1125" width="242" height="64" class="gap"/>
-  <text x="1021" y="1148" class="subject">Commit output</text>
-  <text x="1021" y="1167" class="small amber">Result publication stage is pending</text>
+  <text x="1021" y="1148" class="subject">Reduce and write back</text>
+  <text x="1021" y="1167" class="small amber">Instruction stored, not executed</text>
+  <text x="481" y="1148" class="subject amber">Split-K needs a wave index</text>
+  <text x="481" y="1169" class="small">Counts do not identify the wave.</text>
+  <text x="751" y="1148" class="subject">One line per output slice</text>
+  <text x="751" y="1169" class="small">Capacity = slice bytes × waves</text>
   </g>
   <text x="1281" y="1145" class="subject">Current worker path</text>
   <text x="1281" y="1167" class="detail">On kernel return, go directly to retire.</text>

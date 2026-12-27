@@ -5,7 +5,6 @@
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
 
-using Nitload.Common.HighPerformance.Memory;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -21,11 +20,11 @@ namespace Nitload.Mathematics.Numeric.Runtime
         private static readonly List<SimdContextSlot> _slots = [SimdContext<MatrixComputeContext>.Slot];
         private static readonly Lock _lock = new();
 
-        internal static int LeastUnusedContextId => _min_context_id;
+        internal static int LeastUnusedContextId => Volatile.Read(ref _min_context_id);
 
         public static int GetContextId<TContext>() where TContext : unmanaged, ISimdContext
         {
-            int id = SimdContext<TContext>.Id;
+            int id = Volatile.Read(ref SimdContext<TContext>.Id);
             if (id == 0 && !SimdContext<TContext>.IsDefault) {
                 throw new InvalidOperationException($"The context of type {typeof(TContext).FullName} has not been registered.");
             }
@@ -35,15 +34,15 @@ namespace Nitload.Mathematics.Numeric.Runtime
         public static int RegisterContext<TContext>(
         ) where TContext : unmanaged, ISimdContext
         {
-            if (SimdContext<TContext>.Id != 0) {
-                return SimdContext<TContext>.Id;
-            }
             lock (_lock)
             {
+                if (SimdContext<TContext>.Id != 0) {
+                    return SimdContext<TContext>.Id;
+                }
                 int id = _min_context_id;
-                _min_context_id++;
-                SimdContext<TContext>.Id = id;
                 _slots.Add(SimdContext<TContext>.Slot);
+                Volatile.Write(ref _min_context_id, id + 1);
+                Volatile.Write(ref SimdContext<TContext>.Id, id);
                 return id;
             }
         }
@@ -52,7 +51,9 @@ namespace Nitload.Mathematics.Numeric.Runtime
                                         int contextId
         )
         {
-            return _slots[contextId];
+            lock (_lock) {
+                return _slots[contextId];
+            }
         }
 
     }
@@ -60,9 +61,9 @@ namespace Nitload.Mathematics.Numeric.Runtime
     internal unsafe struct SimdContextSlot
     {
 
-        public delegate* managed<void*, MatrixSimdInstruction, delegate* unmanaged[Cdecl]<MatrixParallelTask*, void>> GetMKHandle { get; init; }
+        public delegate* managed<void*, MatrixSimdInstruction, MatrixComputeProc> GetMKHandle { get; init; }
 
-        public delegate* managed<void*, MatrixSimdInstruction, delegate* unmanaged[Cdecl]<L4.AddressSource*, void*, uint, void>> GetPackHandle { get; init; }
+        public delegate* managed<void*, MatrixSimdInstruction, MatrixPackProc> GetPackHandle { get; init; }
 
         public delegate* managed<void*, SIMDID, void> InitBySIMDID { get; init; }
 
@@ -87,14 +88,8 @@ namespace Nitload.Mathematics.Numeric.Runtime
             Size = Unsafe.SizeOf<TContext>()
         };
 
-        /*
-        unsafe delegate *unmanaged[Cdecl]<MatrixParallelTask *, void>
-                         GetMultiKernelMatrixComputeHandle(
-                         MatrixSimdInstruction instruction
-        );
-        */
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static delegate* unmanaged[Cdecl]<MatrixParallelTask*, void>
+        private static MatrixComputeProc
                          GetMultiKernelMatrixComputeHandle(
                          void* contextPtr,
                          MatrixSimdInstruction instruction
@@ -103,14 +98,8 @@ namespace Nitload.Mathematics.Numeric.Runtime
             return ((TContext*)contextPtr)->GetMultiKernelMatrixComputeHandle(instruction);
         }
 
-        /*
-        unsafe delegate *unmanaged[Cdecl]<MatrixParallelTask *, void>
-                         GetMultiKernelMatrixPackHandle(
-                         MatrixSimdInstruction instruction
-        );
-        */
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static delegate* unmanaged[Cdecl]<L4.AddressSource*, void*, uint, void>
+        private static MatrixPackProc
                          GetMultiKernelMatrixPackHandle(
                          void* contextPtr,
                          MatrixSimdInstruction instruction

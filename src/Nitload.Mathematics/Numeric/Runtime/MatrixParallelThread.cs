@@ -6,6 +6,8 @@
 // -----------------------------------------------------------------------------
 
 using Nitload.Common.HighPerformance.Memory;
+using Nitload.Common.HighPerformance.ProcessorAbstraction;
+using Nitload.Mathematics.Numeric.Linear;
 using System.Collections.Generic;
 using System.Data;
 using System.Runtime.CompilerServices;
@@ -31,10 +33,10 @@ namespace Nitload.Mathematics.Numeric.Runtime
 
         public ThreadPriority AfterWork { get; set; }
 
-        internal SIMDID SimdAbility { get; private set; }
-
         internal bool CanAcceptDispatch => !IsStopRequested &&
-            State is (L4AwareThreadState.Idle or L4AwareThreadState.Running);
+                                           State is L4AwareThreadState.Idle or L4AwareThreadState.Running;
+
+        internal SIMDID SimdAbility { get; private set; }
 
         public bool Equals(
                     MatrixParallelThread? other
@@ -45,8 +47,8 @@ namespace Nitload.Mathematics.Numeric.Runtime
 
         protected override void CustomizeDispose()
         {
-            foreach (SimdContextSlot ptr in _context_arr[_first_native_heap_context..]) {
-                NativeMemory.Free(ptr.Buffer);
+            for (int i = _first_native_heap_context; i < _context_arr.Length; i++) {
+                NativeMemory.Free(_context_arr[i].Buffer);
             }
         }
 
@@ -72,12 +74,13 @@ namespace Nitload.Mathematics.Numeric.Runtime
              *    release its L4 handles, and report completion to the scheduler.
              * 5. When no published missions remain, attempt to drop the predictor under its
              *    async handle, then check for another current predictor. Once this scan ends,
-             *    load any newly registered contexts and restore the idle priority and state.
+             *    restore the idle priority and state.
              *
              * Stop requests are checked at the outer loop, while waiting for a predictor,
              * and before entering the work phase; they do not interrupt a running kernel.
              * L4 Map treats an unpredicted source as an error rather than fetching on a miss.
              */
+
             // Local SIMD: load the default context for this core before entering the work loop.
             if (SimdAbility.Mask == 0)
             {
@@ -88,10 +91,17 @@ namespace Nitload.Mathematics.Numeric.Runtime
                 _context = contextPtr;
                 remained_size -= Unsafe.SizeOf<MatrixComputeContext>();
             }
-            Span<L4.AddressSource> sources = stackalloc L4.AddressSource[MatrixParallelTask.OperandCount];
-            Span<L4.Handle> handles = stackalloc L4.Handle[MatrixParallelTask.OperandCount];
-            Span<bool> pendingFetches = stackalloc bool[MatrixParallelTask.OperandCount];
-            Span<nuint> mappedAddresses = stackalloc nuint[MatrixParallelTask.OperandCount];
+
+            // resources in thread stack
+            const int operandCount = MatrixParallelTaskDescription.SourceCount;
+            Span<L4.AddressSource> sources = stackalloc L4.AddressSource[operandCount];
+            Span<L4.Handle> handles = stackalloc L4.Handle[operandCount];
+            Span<bool> pendingFetches = stackalloc bool[operandCount];
+            Span<nuint> mappedAddresses = stackalloc nuint[operandCount];
+            Span<MatrixRectangleStride> matSlices = stackalloc MatrixRectangleStride[operandCount];
+            Span<uint> widths = stackalloc uint[MatrixParallelScheduler.MaxAxisCount];
+            Span<uint> batches = stackalloc uint[MatrixParallelScheduler.MaxAxisCount];
+
             handles.Clear();
             pendingFetches.Clear();
             State = L4AwareThreadState.Ready;
@@ -119,26 +129,77 @@ namespace Nitload.Mathematics.Numeric.Runtime
                 {
                     break;
                 }
+
                 // Scheduler: consume published missions from each current predictor.
                 do
                 {
-                    MatrixParallelScheduler scheduler = (MatrixParallelScheduler)predictor;
-                    while (scheduler.TryGetNextMission(sources, out ulong batchIndex))
+                    // Allocate per-thread SIMD contexts for each predictor context ID,
+                    // initializing them with the local SIMD ability.
+                    int contextCount = SimdContextManager.LeastUnusedContextId;
+                    if (_context_arr.Length < contextCount)
                     {
+                        int first = _context_arr.Length;
+                        Array.Resize(ref _context_arr, contextCount);
+                        for (int i = first; i < contextCount; i++)
+                        {
+                            ref SimdContextSlot slot = ref _context_arr[i];
+                            slot = SimdContextManager.GetContextSlot(i);
+                            if (remained_size >= slot.Size &&
+                                _first_native_heap_context == int.MaxValue)
+                            {
+#pragma warning disable CA2014
+                                byte* buffer = stackalloc byte[slot.Size];
+#pragma warning restore CA2014
+                                slot.Buffer = buffer;
+                                remained_size -= slot.Size;
+                            } else
+                            {
+                                slot.Buffer = NativeMemory.Alloc((nuint)slot.Size);
+                                _first_native_heap_context = Math.Min(_first_native_heap_context, i);
+                            }
+                            slot.InitBySIMDID(slot.Buffer, SimdAbility);
+                        }
+                    }
+
+                    // do compute work
+                    MatrixParallelScheduler scheduler = (MatrixParallelScheduler)predictor;
+                    MatrixComputeProc compute = null;
+                    while (scheduler.TryGetNextMission(sources, matSlices, widths, batches, out _))
+                    {
+                        if (compute == null)
+                        {
+                            MatrixSimdInstruction instruction = scheduler.ComputeInstruction;
+                            ref readonly SimdContextSlot slot = ref _context_arr[instruction.ContextId];
+                            compute = instruction.ContextId == 0 ?
+                                      _context->GetMultiKernelMatrixComputeHandle(instruction) :
+                                      slot.GetMKHandle(slot.Buffer, instruction);
+                            if (compute == null) {
+                                throw new NotSupportedException("No compute kernel is available for this instruction.");
+                            }
+                        }
                         mappedAddresses.Clear();
                         try
                         {
+                            // fetch matrix data
                             int pendingCount = 0;
                             for (int i = 0; i < sources.Length; i++)
                             {
                                 ref readonly L4.AddressSource source = ref sources[i];
-                                if (source.Address == 0) {
+                                if ((scheduler.OperandMask & (1 << i)) == 0)
+                                {
+                                    continue;
+                                }
+                                if (scheduler.Operands[i].Prefetch.IsNone)
+                                {
+                                    mappedAddresses[i] = (nuint)source.Address;
                                     continue;
                                 }
                                 L4.Handle handle = l4.Map(source);
                                 handles[i] = handle;
                                 mappedAddresses[i] = l4.GetAddress(handle);
-                                if (FetchSync(source, handle, mappedAddresses[i]) != L4.FetchState.HasFetched) {
+
+                                if (FetchSync(source, handle, mappedAddresses[i], in matSlices[i]) != L4.FetchState.HasFetched)
+                                {
                                     pendingFetches[i] = true;
                                     pendingCount++;
                                 }
@@ -149,18 +210,20 @@ namespace Nitload.Mathematics.Numeric.Runtime
                                 for (int i = 0; i < sources.Length; i++)
                                 {
                                     if (pendingFetches[i] &&
-                                        FetchSync(sources[i], handles[i], mappedAddresses[i]) == L4.FetchState.HasFetched) {
+                                        FetchSync(sources[i], handles[i], mappedAddresses[i], in matSlices[i]) == L4.FetchState.HasFetched)
+                                    {
                                         pendingFetches[i] = false;
                                         pendingCount--;
                                     }
                                 }
                             }
 
-                            MatrixSimdInstruction instruction =
-                                scheduler.BuildComputeTask(batchIndex, mappedAddresses, out MatrixParallelTask task);
-                            delegate* unmanaged[Cdecl]<MatrixParallelTask*, void> compute =
-                                _context->GetMultiKernelMatrixComputeHandle(instruction);
-                            compute(&task);
+                            nuint* addresses = (nuint*)Unsafe.AsPointer(ref mappedAddresses[0]);
+                            uint* axis_width = (uint*)Unsafe.AsPointer(ref widths[0]);
+                            uint* axis_batch = (uint*)Unsafe.AsPointer(ref batches[0]);
+                            fixed (M256* scalars = &scheduler.Scalars) {
+                                compute(addresses, axis_width, axis_batch, scalars);
+                            }
                         }
                         finally
                         {
@@ -180,37 +243,6 @@ namespace Nitload.Mathematics.Numeric.Runtime
                     }
                 } while (l4.TryGetCurrentPredictor(out predictor));
 
-                // Context update: load newly registered contexts after scanning predictors.
-                if (_context_arr.Length != SimdContextManager.LeastUnusedContextId)
-                {
-                    SimdContextSlot[] new_contect_arr = new SimdContextSlot[SimdContextManager.LeastUnusedContextId];
-                    _context_arr.AsSpan().CopyTo(new_contect_arr);
-                    for (int i = _context_arr.Length; i < new_contect_arr.Length; i++)
-                    {
-                        SimdContextSlot slot = SimdContextManager.GetContextSlot(i);
-                        if (remained_size > slot.Size && _first_native_heap_context == 0)
-                        {
-#pragma warning disable CA2014
-                            byte* _ptr = stackalloc byte[slot.Size];
-#pragma warning restore CA2014
-                            remained_size -= slot.Size;
-                            new_contect_arr[i] = slot;
-                            new_contect_arr[i].Buffer = _ptr;
-                            slot.InitBySIMDID(_ptr, SimdAbility);
-                        } else
-                        {
-                            byte* _ptr = (byte*)NativeMemory.Alloc((nuint)slot.Size);
-                            new_contect_arr[i] = slot;
-                            new_contect_arr[i].Buffer = _ptr;
-                            slot.InitBySIMDID(_ptr, SimdAbility);
-                            _first_native_heap_context = _first_native_heap_context == 0 ?
-                                                         i :
-                                                         _first_native_heap_context;
-                        }
-                    }
-                    _context_arr = new_contect_arr;
-                }
-
                 // Idle transition: restore the priority used between work phases.
                 ManagedThread.Priority = AfterWork;
                 State = L4AwareThreadState.Idle;
@@ -221,7 +253,8 @@ namespace Nitload.Mathematics.Numeric.Runtime
         private L4.FetchState FetchSync(
                               L4.AddressSource requiredBuffer,
                               L4.Handle handle,
-                              nuint mappedAddress
+                              nuint mappedAddress,
+                              in MatrixRectangleStride slice
         )
         {
             ref byte state_r = ref Unsafe.As<L4.FetchState, byte>(ref handle._handle->FetchState);
@@ -233,11 +266,15 @@ namespace Nitload.Mathematics.Numeric.Runtime
             {
                 MatrixSimdInstruction instruction = new(src.PackInstruction);
                 ref SimdContextSlot slot = ref _context_arr[instruction.ContextId];
-                delegate* unmanaged[Cdecl]<L4.AddressSource*, void*, uint, void> pack_handle =
+                // Shared FMA lines must use the same lane count as the predictor on every worker.
+                MatrixPackProc pack_handle = instruction.IsFloatFmaPack ?
+                    NumericalModule.GlobalContext.GetMultiKernelMatrixPackHandle(instruction) :
                     instruction.ContextId == 0 ?
                     _context->GetMultiKernelMatrixPackHandle(instruction) :
                     slot.GetPackHandle(slot.Buffer, instruction);
-                pack_handle(&src, (void*)mappedAddress, handle.Size);
+                fixed (MatrixRectangleStride* rectangle = &slice) {
+                    pack_handle(&src, (void*)mappedAddress, rectangle);
+                }
                 _ = Interlocked.Exchange(ref state_r, state_complete);
             }
             return (L4.FetchState)Volatile.Read(ref state_r);
@@ -259,10 +296,10 @@ namespace Nitload.Mathematics.Numeric.Runtime
         private const int ContextAllocSize = 1 * MiB;
         private const int MiB = 1024 * 1024;
         private const int ThreadStackSize = 8 * MiB;
-        private int _first_native_heap_context = 0;
+        private int _first_native_heap_context = int.MaxValue;
         private int remained_size = ContextAllocSize;
         private MatrixComputeContext *_context;
-        private SimdContextSlot[] _context_arr = new SimdContextSlot[4];
+        private SimdContextSlot[] _context_arr = new SimdContextSlot[1];
 
     #endregion
     }

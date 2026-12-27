@@ -9,7 +9,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Nitload.Common\Nitload.Common.csproj" Properties="DisablePostBuildCopy=true" />
+    <ProjectReference Include="..\Nitload.Common\Nitload.Common.csproj">
+      <!-- Keep direct and transitive builds of Common identical in BDN's shared output directory. -->
+      <Properties Condition="'$(ArtifactsPath)' == ''">DisablePostBuildCopy=true</Properties>
+    </ProjectReference>
   </ItemGroup>
 
 </Project>

@@ -81,40 +81,8 @@ NFN_MK_PROC_DECL_STD(double, 512, , fill);
 
 NFN_MK_PROC_DECL_STD(float, sse, , quality);
 
-/*
-* pack left matrix data to L4 buffer
-* 
-* CONVENSIONS:
-* 
-* buffer_1 is pointer to original colum, 
-* offset_1 is the offset to the original column, 
-* count_1 is the count can be packed
-* 
-* C# shceduler is responsible for calculating the offset and count based on the actual buffer size and matrix dimension, 
-* and make sure that count_1 will not exceeds lenght of the column
-* 
-* scalar pack carries column length and offset data:
-* [column length, empty, empty, empty]
-*/
-NFN_MK_PROC_DECL_STD(float, sse, , fma_pack_left);
-NFN_MK_PROC_DECL_STD(float, avx, , fma_pack_left);
-NFN_MK_PROC_DECL_STD(float, 512, , fma_pack_left);
-
-/*
-* pack right matrix data to L4 buffer
-* 
-* CONVENSIONS:
-* 
-* buffer_1 is pointer to original row, 
-* offset_1 is the offset to the original row, 
-* count_1 is the count can be packed
-* 
-* C# shceduler is responsible for calculating the offset and count based on the actual buffer size and matrix dimension, 
-* and make sure that count_1 will not exceeds lenght of the row
-* 
-* scalar pack carries column length and offset data:
-* [column length, empty, empty, empty]
-*/
+/* L4 receives an already-offset source and a rectangle in kernels. */
+NFN_IO_PROC_DECL(fma_pack_ans);
 
 NFN_IO_PROC_DECL_STD(float, sse, , fma_pack_right);
 NFN_IO_PROC_DECL_STD(float, avx, , fma_pack_right);

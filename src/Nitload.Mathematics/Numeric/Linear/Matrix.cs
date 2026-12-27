@@ -51,7 +51,7 @@ namespace Nitload.Mathematics.Numeric
                     throw new ArgumentOutOfRangeException($"Index [{x},{y}] is out of matrix index range.");
                 }
                 long offset = GetElementOffset(x, y);
-                return offset < 0 ? T.Zero : ((T*)Buffer)[offset];
+                return offset < 0 ? T.Zero : Unsafe.Add(ref _buffer.First, (nuint)offset);
             }
             set
             {
@@ -65,7 +65,7 @@ namespace Nitload.Mathematics.Numeric
                 if (offset < 0) {
                     return;
                 }
-                ((T*)Buffer)[offset] = value;
+                Unsafe.Add(ref _buffer.First, (nuint)offset) = value;
             }
         }
 
@@ -105,9 +105,11 @@ namespace Nitload.Mathematics.Numeric
 
         public MatrixLayout Layout { get; init; }
 
-        internal MatrixKernel<T>* Buffer => (MatrixKernel<T>*)_buffer.BufferPointer;
+        internal ref MatrixKernel<T> Buffer => ref Unsafe.As<T, MatrixKernel<T>>(ref _buffer.First);
 
         internal MatrixSize Size => _size;
+
+        internal MatrixStorage<T> Storage => _buffer;
 
         protected internal int KernelColumnLength => _size.KernelColumnLength;
 
@@ -161,12 +163,12 @@ namespace Nitload.Mathematics.Numeric
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal unsafe MatrixKernel<T>* GetKernelAddressUnsafe(
-                                         int x,
-                                         int y
+        internal unsafe ref MatrixKernel<T> GetKernelAddressUnsafe(
+                                            int x,
+                                            int y
         )
         {
-            return Buffer + _boarder.GetIndexOffset(x, y, in _size);
+            return ref Unsafe.Add(ref Buffer, (nuint)_boarder.GetIndexOffset(x, y, in _size));
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

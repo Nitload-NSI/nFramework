@@ -21,11 +21,8 @@ namespace Nitload.Mathematics.Numeric.Runtime
         {
             VerifySize<MatrixSimdInstruction>(4);
             VerifySize<L4.AddressSource>(24);
-            VerifySize<MatrixPredictedSource>(24);
-            VerifySize<MatrixParallelTaskDescription>(64);
-            VerifySize<MatrixComputeOperand>(16);
-            VerifySize<MatrixComputeOperandArray>(64);
-            VerifySize<MatrixParallelTask>(112);
+            VerifySize<MatrixPredictSource>(24);
+            VerifySize<MatrixParallelTaskDescription>(24 * MatrixParallelTaskDescription.SourceCount);
             VerifySize<MatrixComputeContext>(MatrixComputeContextPointerCount * IntPtr.Size);
         }
 
