@@ -64,7 +64,7 @@ namespace Nitload.Common.HighPerformance.Memory
                 // init spare memory node
 
                 _spareMemory->Position = 0;
-                _spareMemory->SizeMask = _totalSize;
+                _spareMemory->Size = _totalSize;
                 _spareMemory->NextLevel = 0;
                 _spareMemory->NextNear = 0;
                 _spareMemory->PreviousLevel = 0;
@@ -99,7 +99,7 @@ namespace Nitload.Common.HighPerformance.Memory
             )
             {
                 short nodeIdx = (short)(_spareMemory - node);
-                int level = GetLevel(node->SizeMask);
+                int level = GetLevel(node->Size);
                 short nextLevelIdx = node->NextLevel;
                 short prevLevelIdx = node->PreviousLevel;
                 RemoveFromBucket(level, node, nodeIdx);
@@ -121,7 +121,7 @@ namespace Nitload.Common.HighPerformance.Memory
                 node->NextNear = 0;
 
                 node->Position = 0;
-                node->SizeMask = 0;
+                node->Size = 0;
                 node->State = AllocationState.SpareOrCollect;
                 node->PreviousLevel = 0;
 
@@ -141,7 +141,7 @@ namespace Nitload.Common.HighPerformance.Memory
                          int nodeIdx
             )
             {
-                RemoveFromBucket(GetLevel(node->SizeMask), node, nodeIdx);
+                RemoveFromBucket(GetLevel(node->Size), node, nodeIdx);
             }
 
             private void RemoveFromBucket(
@@ -209,7 +209,7 @@ namespace Nitload.Common.HighPerformance.Memory
             )
             {
                 short idx = _spareMemory->NextLevel;
-                uint spareSize = _spareMemory->SizeMask;
+                uint spareSize = _spareMemory->Size;
                 if (idx != 0)
                 {
                     if (spareSize < size)
@@ -231,12 +231,12 @@ namespace Nitload.Common.HighPerformance.Memory
                 }
                 idx = (short)(_spareMemory - meta);
                 spareSize -= size;
-                meta->SizeMask = size;
+                meta->Size = size;
                 meta->Position = _spareMemory->Position;
                 meta->State = AllocationState.Free;
                 meta->PreviousLevel = 0;
                 meta->NextLevel = 0;
-                _spareMemory->SizeMask = spareSize;
+                _spareMemory->Size = spareSize;
                 _spareMemory->Position += size;
 
                 // insert the new chunk to position chain
@@ -253,7 +253,7 @@ namespace Nitload.Common.HighPerformance.Memory
                          out CacheLineMetadata* meta
             )
             {
-                ulong spareSize = _spareMemory->SizeMask;
+                ulong spareSize = _spareMemory->Size;
                 if (_metadataEnd >= MaxCacheLineCount)
                 {
                     meta = null;
@@ -277,7 +277,7 @@ namespace Nitload.Common.HighPerformance.Memory
                     while (idx != 0)
                     {
                         CacheLineMetadata* candidate = MetadataAt(idx);
-                        if (candidate->SizeMask >= minimumSize)
+                        if (candidate->Size >= minimumSize)
                         {
                             RemoveFromBucket(level, candidate, idx);
                             entry = candidate;
@@ -317,7 +317,7 @@ namespace Nitload.Common.HighPerformance.Memory
                     throw new OverflowException("No available ");
                 }
                 short entryIdx = (short)(_spareMemory - entry);
-                uint entrySize = entry->SizeMask;
+                uint entrySize = entry->Size;
                 if (entrySize < allocSize) {
                     throw new OverflowException("Bucket returned an undersized block.");
                 }
@@ -329,7 +329,7 @@ namespace Nitload.Common.HighPerformance.Memory
                 {
                     short newEntryIdx = (short)(_spareMemory - newEntry);
                     newEntry->Position = entry->Position + allocSize;
-                    newEntry->SizeMask = remain;
+                    newEntry->Size = remain;
                     newEntry->State = AllocationState.Free;
                     int newLevel = GetLevel(remain);
                     short bucketHeadIdx = _bucket[newLevel];
@@ -382,15 +382,15 @@ namespace Nitload.Common.HighPerformance.Memory
                             {
                                 break;
                             }
-                            size += next->SizeMask;
+                            size += next->Size;
                             RecycleNode(next);
                             nextIdx = current->NextNear;
                         }
                         if (size > 0)
                         {
-                            current->SizeMask += size;
+                            current->Size += size;
                             RemoveFromBucket(current, currentIdx);
-                            int newLevel = GetLevel(current->SizeMask);
+                            int newLevel = GetLevel(current->Size);
                             short bucketHeadIdx = _bucket[newLevel];
                             if (bucketHeadIdx != 0)
                             {
@@ -412,7 +412,7 @@ namespace Nitload.Common.HighPerformance.Memory
             )
             {
                 short headIdx = (short)(_spareMemory - head);
-                uint size = head->SizeMask;
+                uint size = head->Size;
                 for (int i = 0; i < collectScanWindow; i++)
                 {
                     // forward scan, previous direction
@@ -426,7 +426,7 @@ namespace Nitload.Common.HighPerformance.Memory
                     {
                         break;
                     }
-                    size += prev->SizeMask;
+                    size += prev->Size;
                     head->Position = prev->Position;
                     RecycleNode(prev);
                 }
@@ -443,18 +443,18 @@ namespace Nitload.Common.HighPerformance.Memory
                     {
                         break;
                     }
-                    size += prev->SizeMask;
+                    size += prev->Size;
                     RecycleNode(prev);
                 }
 
                 // recycle to level;
-                head->SizeMask = size;
+                head->Size = size;
                 head->PredictCount = 0;
                 head->MapCount = 0;
                 head->ConsumeCount = 0;
                 head->State = AllocationState.Free;
                 head->PreviousLevel = 0;
-                int level = GetLevel(head->SizeMask);
+                int level = GetLevel(head->Size);
                 short bucketHeadIdx = _bucket[level];
                 head->NextLevel = 0;
                 if (bucketHeadIdx != 0)
@@ -505,7 +505,7 @@ namespace Nitload.Common.HighPerformance.Memory
                     return false;
                 }
                 short entryIdx = (short)(_spareMemory - entry);
-                uint entrySize = entry->SizeMask;
+                uint entrySize = entry->Size;
                 if (entrySize < allocSize)
                 {
                     h = -1;
@@ -518,7 +518,7 @@ namespace Nitload.Common.HighPerformance.Memory
                 {
                     short newEntryIdx = (short)(_spareMemory - newEntry);
                     newEntry->Position = entry->Position + allocSize;
-                    newEntry->SizeMask = remain;
+                    newEntry->Size = remain;
                     newEntry->State = AllocationState.Free;
                     int newLevel = GetLevel(remain);
                     short bucketHeadIdx = _bucket[newLevel];

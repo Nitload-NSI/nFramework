@@ -7,6 +7,8 @@
 
 ## Matrix Runtime
 
+- [Scheduling conventions](matrix/OperatorAxes.md) cover prediction and operand maps for [FMA](matrix/operators/FMA.md), [streaming operations](matrix/operators/Streaming.md) and [transpose](matrix/operators/Transpose.md).
+- [Matrix runtime TODO](matrix/TODO.md) tracks context loading, operation lifecycle and native packing rules.
 - [Implementation walkthrough](matrix/MatrixRuntime.svg) follows the source-level runtime and marks unfinished handoffs.
 - [Logical design](matrix/MatrixRuntimeDesign.svg) follows the target execution flow and lists proposed extension points for custom operators.
 - [Operator and native kernel coverage](matrix/OperatorCoverage.md) tracks the BLAS and basic arithmetic requirements against the existing C prototypes.

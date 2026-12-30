@@ -139,7 +139,7 @@ namespace Nitload.Common.HighPerformance.Memory
 
             // Payload offset from the L4 arena base.
             [FieldOffset(8)] public uint Position;
-            [FieldOffset(12)] public uint SizeMask;
+            [FieldOffset(12)] internal uint Size;
 
             #endregion
 
@@ -175,7 +175,7 @@ namespace Nitload.Common.HighPerformance.Memory
 
             public readonly nuint Offset => _handle->Position;
 
-            public readonly uint Size => _handle->SizeMask;
+            public readonly uint Size => _handle->Size;
 
             public void Dispose()
             {

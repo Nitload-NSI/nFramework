@@ -40,7 +40,7 @@ namespace Nitload.Common.HighPerformance.Memory
 
 
             // Queue entry: exit before setting up the refill when no predictor remains.
-            if (!TryGetCurrentPredictor(out IL4Predictor? p))
+            if (!TryGetCurrentPredictor(out IL4Predictor? p) || !p.IsReadyForPrediction)
             {
                 return 0;
             }
@@ -98,10 +98,9 @@ namespace Nitload.Common.HighPerformance.Memory
                 }
             }
 
-            // Queue advance: try the next predictor before returning the refill total.
-            if (MoveNextPredictor())
+            // Leave an unbound predictor current so a worker can initialize it.
+            if (MoveNextPredictor() && TryGetCurrentPredictor(out p) && p.IsReadyForPrediction)
             {
-                _ = TryGetCurrentPredictor(out p);
                 goto Predict;
             }
             _last_evict_pos = e.CurrentOffset;
@@ -152,6 +151,16 @@ namespace Nitload.Common.HighPerformance.Memory
             {
                 unchecked
                 {
+                    // A direct mission remains at the head without advancing the prediction cursor.
+                    if (_consume == _predict && _predict < _enter &&
+                        ReferenceEquals(_ring[(byte)_predict], predictor))
+                    {
+                        int head = _predict;
+                        _predict = head + 1;
+                        _ring[(byte)head] = default!;
+                        _consume = head + 1;
+                        return;
+                    }
                     for (int i = _consume; i < _predict; i++)
                     {
                         byte idx = (byte)i;
@@ -206,8 +215,8 @@ namespace Nitload.Common.HighPerformance.Memory
                 unchecked
                 {
                     byte idx = (byte)_enter;
-                    _enter++;
                     _ring[idx] = predictor;
+                    _enter++;
                 }
             }
             finally
@@ -229,7 +238,7 @@ namespace Nitload.Common.HighPerformance.Memory
             unchecked
             {
                 predictor = _ring[(byte)cur];
-                return true;
+                return predictor != null && cur == _predict;
             }
         }
 

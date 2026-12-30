@@ -15,14 +15,14 @@ namespace Nitload.Mathematics.Numeric.Runtime
     {
 
         private const int MatrixComputeContextPointerCount =
-            3 + (4 * MatrixElementType.IntrinsicCount) + (2 * 10 * MatrixElementType.IntrinsicCount);
+            3 + (4 + 4 + 10 + 10) * MatrixElementType.IntrinsicCount;
 
         internal static void VerifyLayouts()
         {
             VerifySize<MatrixSimdInstruction>(4);
+            VerifySize<MatrixIterationAxis>(24);
+            VerifySize<MatrixAxisPosition>(16);
             VerifySize<L4.AddressSource>(24);
-            VerifySize<MatrixPredictSource>(24);
-            VerifySize<MatrixParallelTaskDescription>(24 * MatrixParallelTaskDescription.SourceCount);
             VerifySize<MatrixComputeContext>(MatrixComputeContextPointerCount * IntPtr.Size);
         }
 

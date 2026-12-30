@@ -58,7 +58,7 @@ namespace Nitload.Mathematics.Numeric
             long requiredBytes = kernelCount * MatrixKernel<T>.Size;
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(requiredBytes, nameof(requiredBytes));
 
-            Tlsf.Handle handle = allocator.Alloc((uint)requiredBytes);
+            Tlsf.Handle handle = allocator.Alloc(checked((uint)requiredBytes));
             MatrixStorageHLSF<T> storage = new MatrixStorageHLSF<T>(allocator, handle);
 
             Matrix<T> matrix = new Matrix<T>(MatrixKernelBoarder.Create(layout), new MatrixSize(columnLength,

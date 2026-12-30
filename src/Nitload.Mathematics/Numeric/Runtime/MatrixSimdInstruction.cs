@@ -19,12 +19,6 @@ namespace Nitload.Mathematics.Numeric.Runtime
     {
 
         internal static readonly MatrixSimdInstruction None = new(uint.MaxValue);
-        internal bool IsNone => Mask == uint.MaxValue;
-
-        internal bool IsFloatFmaPack => ContextId == 0 && TypeCode == 0 &&
-            (MatrixPackType)OpCode is MatrixPackType.FmaLeft or MatrixPackType.FmaRight;
-
-        internal uint PackGroup => IsFloatFmaPack ? uint.Max(1, (uint)NumericalModule.DefaultSIMDAlignment / 16) : 1;
 
         [FieldOffset(3)]
         public readonly byte ContextId;
@@ -35,5 +29,9 @@ namespace Nitload.Mathematics.Numeric.Runtime
         [FieldOffset(0)]
         public readonly ushort OpCode;
 
+        internal bool IsNone => Mask == uint.MaxValue;
+
+        internal bool IsFmaAns => ContextId == 0 && TypeCode is 0 or 1 &&
+                                  (MatrixPackType)OpCode == MatrixPackType.FmaAns;
     }
 }

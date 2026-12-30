@@ -12,17 +12,18 @@
 #define NFN_STD_TARGET_ATTR(T_arch, T_feature) NFN_STD_TARGET_ATTR_IMPL(T_arch, T_feature)
 
 #pragma region mk_proc attributes
-#define MK_PROC_NAME_STD(T_type, T_arch, T_feature, T_op) \
-        T_type##_multi_kernel_proc_##T_op##_##T_arch##_##T_feature
-#define GET_MK_PROC_STD(T_type, T_arch, T_feature, T_op) \
-        ((UNI_MK_PROC)MK_PROC_NAME_STD(T_type, T_arch, T_feature, T_op))
-#define NFN_MK_PROC_DECL(P_name)                                                        \
-        INTERNAL void NFN_DECL P_name(void **buffer, uint32_t *axis_width, uint32_t *axis_batch, \
-                                      __m256 *scalar_pack)
-#define NFN_MK_PROC_DECL_STD(T_type, T_arch, T_feature, T_op)                                    \
-        INTERNAL NOINLINE NFN_STD_TARGET_ATTR(T_arch, T_feature) void NFN_DECL MK_PROC_NAME_STD( \
-                T_type, T_arch, T_feature, T_op)(void **buffer, uint32_t *axis_width,             \
-                                                 uint32_t *axis_batch, __m256 *scalar_pack)
+#define MK_PROC_NAME_STD(T_type, T_arch, T_feature, T_compat, T_op) \
+        T_type##_multi_kernel_proc_##T_op##_##T_arch##_##T_feature##_##T_compat
+#define GET_MK_PROC_STD(T_type, T_arch, T_feature, T_compat, T_op) \
+        ((UNI_MK_PROC)MK_PROC_NAME_STD(T_type, T_arch, T_feature, T_compat, T_op))
+#define NFN_MK_PROC_DECL(P_name)                                                                          \
+        INTERNAL void NFN_DECL P_name(void **buffer, const nfn_matrix_axis axes[static 4],                \
+                                      const nfn_matrix_axis_position positions[static 4], __m256 *scalar_pack)
+#define NFN_MK_PROC_DECL_STD(T_type, T_arch, T_feature, T_compat, T_op)                                   \
+        INTERNAL NOINLINE NFN_STD_TARGET_ATTR(T_arch, T_feature) void NFN_DECL MK_PROC_NAME_STD(          \
+                T_type, T_arch, T_feature, T_compat,                                                      \
+                T_op)(void **buffer, const nfn_matrix_axis axes[static 4],                                \
+                      const nfn_matrix_axis_position positions[static 4], __m256 *scalar_pack)
 #pragma endregion
 
 #pragma region sk_proc attributes
@@ -39,20 +40,39 @@
 
 #pragma region mk_cache_io_proc attributes
 
-#define IO_PROC_NAME_STD(T_type, T_arch, T_feature, T_op) \
-        T_type##_multi_kernel_cache_io_proc_##T_op##_##T_arch##_##T_feature
-#define GET_IO_PROC_STD(T_type, T_arch, T_feature, T_op) \
-        ((UNI_IO_PROC)IO_PROC_NAME_STD(T_type, T_arch, T_feature, T_op))
-#define NFN_IO_PROC_DECL(P_name)                                              \
-        INTERNAL NOINLINE void NFN_DECL P_name(nfn_L4_address_source   *external_mem, \
-                                               void                    *destination,  \
-                                               matrix_rectangle_stride *rectangle_range)
-#define NFN_IO_PROC_DECL_STD(T_type, T_arch, T_feature, T_op)                                    \
-        INTERNAL NOINLINE NFN_STD_TARGET_ATTR(T_arch, T_feature) void NFN_DECL IO_PROC_NAME_STD( \
-                T_type, T_arch, T_feature, T_op)(nfn_L4_address_source * external_mem,           \
-                                                 void                    *destination,           \
-                                                 matrix_rectangle_stride *rectangle_range)
+#define IO_PROC_NAME_STD(T_type, T_arch, T_feature, T_compat, T_op) \
+        T_type##_multi_kernel_cache_io_proc_##T_op##_##T_arch##_##T_feature##_##T_compat
+#define GET_IO_PROC_STD(T_type, T_arch, T_feature, T_compat, T_op) \
+        ((UNI_IO_PROC)IO_PROC_NAME_STD(T_type, T_arch, T_feature, T_compat, T_op))
+#define NFN_IO_PROC_DECL(P_name)                                                                          \
+        INTERNAL NOINLINE void NFN_DECL P_name(nfn_L4_address_source *external_mem,                       \
+                                               void                  *destination,                        \
+                                               const nfn_matrix_axis  axes[static 4],                     \
+                                               const nfn_matrix_axis_position positions[static 4],        \
+                                               const void            *auxiliary)
+#define NFN_IO_PROC_DECL_STD(T_type, T_arch, T_feature, T_compat, T_op)                                   \
+        INTERNAL NOINLINE NFN_STD_TARGET_ATTR(T_arch, T_feature) void NFN_DECL IO_PROC_NAME_STD(          \
+                T_type, T_arch, T_feature, T_compat,                                                      \
+                T_op)(nfn_L4_address_source * external_mem, void *destination,                            \
+                      const nfn_matrix_axis axes[static 4],                                               \
+                      const nfn_matrix_axis_position positions[static 4], const void *auxiliary)
 
+#pragma endregion
+
+#pragma region al_proc attributes
+#define AL_PROC_NAME_STD(T_type, T_arch, T_feature, T_compat, T_op) \
+        T_type##_multi_kernel_align_proc_##T_op##_##T_arch##_##T_feature##_##T_compat
+#define GET_AL_PROC_STD(T_type, T_arch, T_feature, T_compat, T_op) \
+        ((UNI_AL_PROC)AL_PROC_NAME_STD(T_type, T_arch, T_feature, T_compat, T_op))
+#define NFN_AL_PROC_DECL(P_name)                                                                          \
+        INTERNAL NOINLINE uint32_t NFN_DECL P_name(const nfn_matrix_axis axes[static 4],                  \
+                                                   const nfn_matrix_axis_position positions[static 4],    \
+                                                   uint32_t aligned_width[static restrict 4])
+#define NFN_AL_PROC_DECL_STD(T_type, T_arch, T_feature, T_compat, T_op)                                   \
+        INTERNAL NOINLINE NFN_STD_TARGET_ATTR(T_arch, T_feature)                                          \
+        uint32_t NFN_DECL AL_PROC_NAME_STD(T_type, T_arch, T_feature, T_compat, T_op)(                    \
+                const nfn_matrix_axis axes[static 4], const nfn_matrix_axis_position positions[static 4], \
+                uint32_t aligned_width[static restrict 4])
 #pragma endregion
 
 #define _NFN_STD__PROBE_0 0
@@ -71,28 +91,26 @@
 #define _NFN_MK_EXPAND_BUFFER_PTR(access, name, i) \
         NFN_MAT_KERNEL_LOCAL access *name = (NFN_MAT_KERNEL_LOCAL const *)buffer[i];
 
+// Matrix pointers follow the parameter style in order. Scalars use scalar_pack.
 #define _NFN_MK_EXPAND_RIGHT_ANS(T)                                                   \
-        NFN_MAT_KERNEL_LOCAL const *right  = (NFN_MAT_KERNEL_LOCAL const *)buffer[1]; \
-        NFN_MAT_KERNEL_LOCAL *restrict ans = (NFN_MAT_KERNEL_LOCAL *)buffer[3];
+        NFN_MAT_KERNEL_LOCAL const *right  = (NFN_MAT_KERNEL_LOCAL const *)buffer[0]; \
+        NFN_MAT_KERNEL_LOCAL *restrict ans = (NFN_MAT_KERNEL_LOCAL *)buffer[1];
 
 #define _NFN_MK_EXPAND_LEFT_RIGHT_ANS(T)                                              \
         NFN_MAT_KERNEL_LOCAL const *left   = (NFN_MAT_KERNEL_LOCAL const *)buffer[0]; \
         NFN_MAT_KERNEL_LOCAL const *right  = (NFN_MAT_KERNEL_LOCAL const *)buffer[1]; \
-        NFN_MAT_KERNEL_LOCAL *restrict ans = (NFN_MAT_KERNEL_LOCAL *)buffer[3];
+        NFN_MAT_KERNEL_LOCAL *restrict ans = (NFN_MAT_KERNEL_LOCAL *)buffer[2];
 
-#define _NFN_MK_EXPAND_RIGHT_ANS_SCALAR(T)                                            \
-        NFN_MAT_KERNEL_LOCAL const *right  = (NFN_MAT_KERNEL_LOCAL const *)buffer[1]; \
-        NFN_MAT_KERNEL_LOCAL *restrict ans = (NFN_MAT_KERNEL_LOCAL *)buffer[3];       \
-        T *scalar                          = (T *)scalar_pack;
+#define _NFN_MK_EXPAND_RIGHT_ANS_SCALAR(T) \
+        _NFN_MK_EXPAND_RIGHT_ANS(T)        \
+        T *scalar = (T *)scalar_pack;
 
-#define _NFN_MK_EXPAND_LEFT_RIGHT_ANS_SCALAR(T)                                       \
-        NFN_MAT_KERNEL_LOCAL const *left   = (NFN_MAT_KERNEL_LOCAL const *)buffer[0]; \
-        NFN_MAT_KERNEL_LOCAL const *right  = (NFN_MAT_KERNEL_LOCAL const *)buffer[1]; \
-        NFN_MAT_KERNEL_LOCAL *restrict ans = (NFN_MAT_KERNEL_LOCAL *)buffer[3];       \
-        T *scalar                          = (T *)scalar_pack;
+#define _NFN_MK_EXPAND_LEFT_RIGHT_ANS_SCALAR(T) \
+        _NFN_MK_EXPAND_LEFT_RIGHT_ANS(T)        \
+        T *scalar = (T *)scalar_pack;
 
 #define _NFN_MK_EXPAND_ANS_SCALAR(T)                                            \
-        NFN_MAT_KERNEL_LOCAL *restrict ans = (NFN_MAT_KERNEL_LOCAL *)buffer[3]; \
+        NFN_MAT_KERNEL_LOCAL *restrict ans = (NFN_MAT_KERNEL_LOCAL *)buffer[0]; \
         T *scalar                          = (T *)scalar_pack;
 
 #define _NFN_PARAM_STYLE(T) _NFN_MATPROC_##T
@@ -100,8 +118,8 @@
 
 #pragma endregion
 
-#define __mk_param_std(param, T)                                \
-        typedef MAT_KERNEL(T) NFN_MAT_KERNEL_LOCAL;             \
+#define __mk_param_std(param, T)                    \
+        typedef MAT_KERNEL(T) NFN_MAT_KERNEL_LOCAL; \
         _NFN_MK_EXPAND_PARAM(param, T)
 
 #define __sk_param_std(T)                           \

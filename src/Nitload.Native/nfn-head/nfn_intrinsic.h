@@ -130,23 +130,49 @@ typedef struct nfn_mat_fragment {
         uint32_t offset;
 } nfn_mat_fragment;
 
-typedef struct matrix_rectangle_stride {
-        uint32_t column_length;
-        uint32_t row_length;
-        uint64_t source_stride;
-} matrix_rectangle_stride;
-
 _Static_assert(sizeof(nfn_L4_address_source) == 24 && offsetof(nfn_L4_address_source, size) == 8 &&
                        offsetof(nfn_L4_address_source, pack_instruction) == 12 &&
                        offsetof(nfn_L4_address_source, address) == 16,
                "L4 address source layout mismatch");
 
-typedef void(NFN_DECL *UNI_MK_PROC)(void **buffer, uint32_t *axis_width, uint32_t *axis_batch,
-                                    __m256 *scalar_pack);
+typedef struct nfn_matrix_axis {
+        uint64_t length;
+        uint32_t batch;
+        uint32_t stride;
+        uint32_t remainder;
+} nfn_matrix_axis;
+
+_Static_assert(sizeof(nfn_matrix_axis) == 24 && offsetof(nfn_matrix_axis, batch) == 8 &&
+                       offsetof(nfn_matrix_axis, stride) == 12 && offsetof(nfn_matrix_axis, remainder) == 16,
+               "Matrix axis layout mismatch");
+
+/* Offset and width are in kernels. Index is the zero-based batch number. */
+typedef struct nfn_matrix_axis_position {
+        uint64_t offset;
+        uint32_t index;
+        uint32_t width;
+} nfn_matrix_axis_position;
+
+_Static_assert(sizeof(nfn_matrix_axis_position) == 16 && offsetof(nfn_matrix_axis_position, index) == 8 &&
+                       offsetof(nfn_matrix_axis_position, width) == 12,
+               "Matrix axis position layout mismatch");
+
+typedef void(NFN_DECL *UNI_MK_PROC)(void **buffer, const nfn_matrix_axis axes[static 4],
+                                    const nfn_matrix_axis_position positions[static 4], __m256 *scalar_pack);
 typedef void(NFN_DECL *UNI_SK_PROC)(mat_kernel const *left, mat_kernel const *right,
                                     mat_kernel *restrict ans, uint64_t        scalar);
+/* Source already points to the slice origin. Dense pack ignores auxiliary (NULL). */
 typedef void(NFN_DECL *UNI_IO_PROC)(nfn_L4_address_source *external_mem, void *destination,
-                                    matrix_rectangle_stride *rectangle_range);
+                                    const nfn_matrix_axis axes[static 4],
+                                    const nfn_matrix_axis_position positions[static 4],
+                                    const void *auxiliary);
+/* Axes, positions and packed widths share logical axis order. Only the output is exclusive.
+ * Return the entire allocation in kernels. The caller guarantees that packed
+ * widths and total capacity fit in uint32_t. FMA Ans lane 2
+ * includes one header and one SIMD group per K batch (caller supplies 1 for unsplit K). */
+typedef uint32_t(NFN_DECL *UNI_AL_PROC)(const nfn_matrix_axis axes[static 4],
+                                        const nfn_matrix_axis_position positions[static 4],
+                                        uint32_t aligned_width[static restrict 4]);
 
 typedef void(NFN_DECL *VECTORNORMALIZEPROC)(VEC_SEGMENT(float) * source,
                                             VEC_SEGMENT(float) * target);
@@ -169,6 +195,9 @@ typedef struct mat_sk_intrinsic {
 typedef struct mat_io_intrinsic {
         UNI_IO_PROC proc_array[4];
 } mat_io_intrinsic;
+typedef struct mat_al_intrinsic {
+        UNI_AL_PROC proc_array[4];
+} mat_al_intrinsic;
 
 #define nfn_count_of_mat_scalar 0x0a
 
@@ -177,6 +206,7 @@ typedef struct nfn_intrinsic {
         HASH                city_hash_simplify;
         FACTORIALROC        factorial_simd;
         VECTORNORMALIZEPROC vec_f32_normalize_3;
+        mat_al_intrinsic    mat_al[nfn_count_of_mat_scalar];
         mat_io_intrinsic    mat_io[nfn_count_of_mat_scalar];
         mat_mk_intrinsic    mat_mk[nfn_count_of_mat_scalar];
         mat_sk_intrinsic    mat_sk[nfn_count_of_mat_scalar];
@@ -194,7 +224,7 @@ typedef enum mat_proc_index {
         Pivot      = 7,
 } mat_proc_index;
 typedef enum mat_io_proc_index {
-        No_op     = 0,
+        Flow_op     = 0,
         Fma_left  = 1,
         Fma_right = 2,
         Fma_ans   = 3

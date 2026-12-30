@@ -6,7 +6,7 @@
 #include "nfn_intrinsic.std.h"
 
 // Matrix transpose implementations
-NFN_MK_PROC_DECL_STD(float, sse, , transpose)
+NFN_MK_PROC_DECL_STD(float, sse, , , transpose)
 {
         __mk_param_std(RIGHT_ANS, float);
 
@@ -25,7 +25,7 @@ NFN_MK_PROC_DECL_STD(float, sse, , transpose)
         ans->x[3] = _mm_movehl_ps(tmp3, tmp1);
 }
 
-NFN_MK_PROC_DECL_STD(float, avx, , transpose)
+NFN_MK_PROC_DECL_STD(float, avx, , , transpose)
 {
         __mk_param_std(RIGHT_ANS, float);
         register __m256 col_low  = right->y[0];
@@ -41,7 +41,7 @@ NFN_MK_PROC_DECL_STD(float, avx, , transpose)
         ans->y[1] = _mm256_shuffle_ps(col_high, col_low, _MM_SHUFFLE(3, 1, 3, 1));
 }
 
-NFN_MK_PROC_DECL_STD(float, 512, , transpose)
+NFN_MK_PROC_DECL_STD(float, 512, , , transpose)
 {
         __mk_param_std(RIGHT_ANS, float);
         register __m512 matrix = right->z[0];

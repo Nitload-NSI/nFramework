@@ -41,82 +41,101 @@ static inline uint8_t simdid_x86_level(SIMDID_x86 caps, int has_sse)
 
 INTERNAL void f32_normalize(VEC_SEGMENT(float) * source, VEC_SEGMENT(float) * target);
 
-NFN_MK_PROC_DECL_STD(float, sse, , k_quality);
+NFN_MK_PROC_DECL_STD(float, sse, , , k_quality);
 
-NFN_MK_PROC_DECL_STD(float, sse, , add);
-NFN_MK_PROC_DECL_STD(float, avx, , add);
-NFN_MK_PROC_DECL_STD(float, 512, , add);
+NFN_MK_PROC_DECL_STD(float, sse, , , add);
+NFN_MK_PROC_DECL_STD(float, avx, , , add);
+NFN_MK_PROC_DECL_STD(float, 512, , , add);
 
-NFN_MK_PROC_DECL_STD(double, sse, , add);
-NFN_MK_PROC_DECL_STD(double, avx, , add);
-NFN_MK_PROC_DECL_STD(double, 512, , add);
+NFN_MK_PROC_DECL_STD(double, sse, , , add);
+NFN_MK_PROC_DECL_STD(double, avx, , , add);
+NFN_MK_PROC_DECL_STD(double, 512, , , add);
 
-NFN_MK_PROC_DECL_STD(float, sse, , sub);
-NFN_MK_PROC_DECL_STD(float, avx, , sub);
-NFN_MK_PROC_DECL_STD(float, 512, , sub);
+NFN_MK_PROC_DECL_STD(float, sse, , , sub);
+NFN_MK_PROC_DECL_STD(float, avx, , , sub);
+NFN_MK_PROC_DECL_STD(float, 512, , , sub);
 
-NFN_MK_PROC_DECL_STD(double, sse, , sub);
-NFN_MK_PROC_DECL_STD(double, avx, , sub);
-NFN_MK_PROC_DECL_STD(double, 512, , sub);
+NFN_MK_PROC_DECL_STD(double, sse, , , sub);
+NFN_MK_PROC_DECL_STD(double, avx, , , sub);
+NFN_MK_PROC_DECL_STD(double, 512, , , sub);
 
-NFN_MK_PROC_DECL_STD(float, sse, , transpose);
-NFN_MK_PROC_DECL_STD(float, avx, , transpose);
-NFN_MK_PROC_DECL_STD(float, 512, , transpose);
+NFN_MK_PROC_DECL_STD(float, sse, , , transpose);
+NFN_MK_PROC_DECL_STD(float, avx, , , transpose);
+NFN_MK_PROC_DECL_STD(float, 512, , , transpose);
 
-NFN_MK_PROC_DECL_STD(float, sse, , scalar_mul);
-NFN_MK_PROC_DECL_STD(float, avx, , scalar_mul);
-NFN_MK_PROC_DECL_STD(float, 512, , scalar_mul);
+NFN_MK_PROC_DECL_STD(float, sse, , , scalar_mul);
+NFN_MK_PROC_DECL_STD(float, avx, , , scalar_mul);
+NFN_MK_PROC_DECL_STD(float, 512, , , scalar_mul);
 
-NFN_MK_PROC_DECL_STD(double, sse, , scalar_mul);
-NFN_MK_PROC_DECL_STD(double, avx, , scalar_mul);
-NFN_MK_PROC_DECL_STD(double, 512, , scalar_mul);
+NFN_MK_PROC_DECL_STD(double, sse, , , scalar_mul);
+NFN_MK_PROC_DECL_STD(double, avx, , , scalar_mul);
+NFN_MK_PROC_DECL_STD(double, 512, , , scalar_mul);
 
-NFN_MK_PROC_DECL_STD(float, sse, , fill);
-NFN_MK_PROC_DECL_STD(float, avx, , fill);
-NFN_MK_PROC_DECL_STD(float, 512, , fill);
+NFN_MK_PROC_DECL_STD(float, sse, , , fill);
+NFN_MK_PROC_DECL_STD(float, avx, , , fill);
+NFN_MK_PROC_DECL_STD(float, 512, , , fill);
 
-NFN_MK_PROC_DECL_STD(double, sse, , fill);
-NFN_MK_PROC_DECL_STD(double, avx, , fill);
-NFN_MK_PROC_DECL_STD(double, 512, , fill);
+NFN_MK_PROC_DECL_STD(double, sse, , , fill);
+NFN_MK_PROC_DECL_STD(double, avx, , , fill);
+NFN_MK_PROC_DECL_STD(double, 512, , , fill);
 
-NFN_MK_PROC_DECL_STD(float, sse, , quality);
+NFN_MK_PROC_DECL_STD(float, sse, , , quality);
+
+/* Align length of axes into proper alignment */
+
+NFN_AL_PROC_DECL_STD(, sse, , , flow_no_align);
+NFN_AL_PROC_DECL_STD(float, sse, , , align_fma_ans);
+NFN_AL_PROC_DECL_STD(double, sse, , , align_fma_ans);
+
+NFN_AL_PROC_DECL_STD(float, sse, , , align_fma_left);
+NFN_AL_PROC_DECL_STD(float, sse, , , align_fma_right);
+
+NFN_AL_PROC_DECL_STD(float, avx, , , align_fma_left);
+NFN_AL_PROC_DECL_STD(float, avx, , , align_fma_right);
+NFN_AL_PROC_DECL_STD(float, avx, , , align_fma_ans);
+NFN_AL_PROC_DECL_STD(double, avx, , , align_fma_ans);
+
+NFN_AL_PROC_DECL_STD(float, 512, , , align_fma_left);
+NFN_AL_PROC_DECL_STD(float, 512, , , align_fma_right);
+NFN_AL_PROC_DECL_STD(float, 512, , , align_fma_ans);
+NFN_AL_PROC_DECL_STD(double, 512, , , align_fma_ans);
 
 /* L4 receives an already-offset source and a rectangle in kernels. */
 NFN_IO_PROC_DECL(fma_pack_ans);
 
-NFN_IO_PROC_DECL_STD(float, sse, , fma_pack_right);
-NFN_IO_PROC_DECL_STD(float, avx, , fma_pack_right);
-NFN_IO_PROC_DECL_STD(float, 512, , fma_pack_right);
+NFN_IO_PROC_DECL_STD(float, sse, , , fma_pack_right);
+NFN_IO_PROC_DECL_STD(float, avx, , , fma_pack_right);
+NFN_IO_PROC_DECL_STD(float, 512, , , fma_pack_right);
 
-NFN_IO_PROC_DECL_STD(float, sse, , fma_pack_left);
-NFN_IO_PROC_DECL_STD(float, avx, , fma_pack_left);
-NFN_IO_PROC_DECL_STD(float, 512, , fma_pack_left);
+NFN_IO_PROC_DECL_STD(float, sse, , , fma_pack_left);
+NFN_IO_PROC_DECL_STD(float, avx, , , fma_pack_left);
+NFN_IO_PROC_DECL_STD(float, 512, , , fma_pack_left);
 
-NFN_IO_PROC_DECL_STD(double, sse, , fma_pack_right);
-NFN_IO_PROC_DECL_STD(double, avx, , fma_pack_right);
-NFN_IO_PROC_DECL_STD(double, 512, , fma_pack_right);
+NFN_IO_PROC_DECL_STD(double, sse, , , fma_pack_right);
+NFN_IO_PROC_DECL_STD(double, avx, , , fma_pack_right);
+NFN_IO_PROC_DECL_STD(double, 512, , , fma_pack_right);
 
-NFN_IO_PROC_DECL_STD(double, sse, , fma_pack_left);
-NFN_IO_PROC_DECL_STD(double, avx, , fma_pack_left);
-NFN_IO_PROC_DECL_STD(double, 512, , fma_pack_left);
+NFN_IO_PROC_DECL_STD(double, sse, , , fma_pack_left);
+NFN_IO_PROC_DECL_STD(double, avx, , , fma_pack_left);
+NFN_IO_PROC_DECL_STD(double, 512, , , fma_pack_left);
 
-NFN_MK_PROC_DECL_STD(float, sse, , fma);
-NFN_MK_PROC_DECL_STD(float, avx, , fma);
-NFN_MK_PROC_DECL_STD(float, avx, _fma, fma);
-NFN_MK_PROC_DECL_STD(float, 512, , fma);
+NFN_MK_PROC_DECL_STD(float, sse, , , fma);
+NFN_MK_PROC_DECL_STD(float, avx, , , fma);
+NFN_MK_PROC_DECL_STD(float, avx, _fma, , fma);
+NFN_MK_PROC_DECL_STD(float, 512, , , fma);
 
-NFN_MK_PROC_DECL_STD(float, sse, , fma_unpack);
-NFN_MK_PROC_DECL_STD(float, avx, , fma_unpack);
-NFN_MK_PROC_DECL_STD(float, 512, , fma_unpack);
+NFN_MK_PROC_DECL_STD(float, sse, , , fma_unpack);
+NFN_MK_PROC_DECL_STD(float, avx, , , fma_unpack);
+NFN_MK_PROC_DECL_STD(float, 512, , , fma_unpack);
 
-NFN_MK_PROC_DECL_STD(double, sse, , fma);
-NFN_MK_PROC_DECL_STD(double, avx, , fma);
-NFN_MK_PROC_DECL_STD(double, avx, _fma, fma);
-NFN_MK_PROC_DECL_STD(double, 512, , fma);
+NFN_MK_PROC_DECL_STD(double, sse, , , fma);
+NFN_MK_PROC_DECL_STD(double, avx, , , fma);
+NFN_MK_PROC_DECL_STD(double, avx, _fma, , fma);
+NFN_MK_PROC_DECL_STD(double, 512, , , fma);
 
-NFN_MK_PROC_DECL_STD(double, sse, , fma_unpack);
-NFN_MK_PROC_DECL_STD(double, avx, , fma_unpack);
-NFN_MK_PROC_DECL_STD(double, 512, , fma_unpack);
+NFN_MK_PROC_DECL_STD(double, sse, , , fma_unpack);
+NFN_MK_PROC_DECL_STD(double, avx, , , fma_unpack);
+NFN_MK_PROC_DECL_STD(double, 512, , , fma_unpack);
 
 NFN_SK_PROC_DECL_STD(float, avx, , add);
 NFN_SK_PROC_DECL_STD(float, 512, , add);

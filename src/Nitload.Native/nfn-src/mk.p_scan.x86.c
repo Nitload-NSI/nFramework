@@ -11,7 +11,7 @@
 #include <immintrin.h>
 #include <pmmintrin.h>
 
-NFN_MK_PROC_DECL_STD(float, sse, , k_quality)
+NFN_MK_PROC_DECL_STD(float, sse, , , k_quality)
 {
         __mk_param_std(RIGHT_ANS_SCALAR, float);
 }

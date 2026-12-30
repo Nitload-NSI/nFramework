@@ -75,8 +75,8 @@ namespace Nitload.Mathematics.Numeric.Linear
         {
             return (xKernel >= 0) &&
                    (yKernel >= 0) &&
-                   (xKernel < enumerator.KernelColumnLength) &&
-                   (yKernel < enumerator.KernelRowLength);
+                   (xKernel < enumerator.KernelRowLength) &&
+                   (yKernel < enumerator.KernelColumnLength);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -6,16 +6,27 @@
 // -----------------------------------------------------------------------------
 
 using Nitload.Common.HighPerformance.Memory;
-using Nitload.Common.HighPerformance.ProcessorAbstraction;
-using Nitload.Mathematics.Numeric.Linear;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 
 namespace Nitload.Mathematics.Numeric.Runtime
 {
-    internal sealed class MatrixParallelScheduler : IL4Predictor, IDisposable
+    internal sealed class MatrixParallelScheduler : IL4Predictor
     {
+
+        #region Scheduler configuration
+
+        internal MatrixParallelScheduler(
+                 MatrixOperator operation
+        )
+        {
+            ArgumentNullException.ThrowIfNull(operation);
+            operation.Seal();
+            Operator = operation;
+            _descriptionBase = (ulong)Interlocked.Add(ref _nextDescription, MatrixOperator.MaxOperandCount);
+        }
+
+            #endregion
 
         public int Id { get; set; }
 
@@ -26,16 +37,10 @@ namespace Nitload.Mathematics.Numeric.Runtime
 
         #region Configuration fields
 
-        internal const int MaxAxisCount = 4;
-        internal readonly M256 Scalars;
-
-        private readonly MatrixIterationAxis[] _axes;
+        internal MatrixOperator Operator { get; }
 
         private static long _nextDescription;
         private readonly ulong _descriptionBase;
-        internal readonly OperandArray Operands;
-        internal readonly byte OperandMask;
-        private readonly ulong _batchCount;
 
         #endregion
 
@@ -51,128 +56,35 @@ namespace Nitload.Mathematics.Numeric.Runtime
 
         #endregion
 
-
-        #region Scheduler configuration
-
-        [InlineArray(MatrixParallelTaskDescription.SourceCount)]
-        internal struct OperandArray
-        {
-            private MatrixOperand _element0;
-        }
-
-        internal MatrixSimdInstruction ComputeInstruction { get; }
-
-        /// <summary>
-        ///   Omit unused slots. The caller keeps storage pinned through final write-back.
-        /// </summary>
-        internal MatrixParallelScheduler(
-                 ReadOnlySpan<(int Slot, MatrixOperand Operand)> operands,
-                 ReadOnlySpan<MatrixIterationAxis> axes,
-                 in M256 scalars,
-                 MatrixSimdInstruction computeInstruction
-        )
-        {
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(axes.Length, MaxAxisCount);
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(operands.Length, MatrixParallelTaskDescription.SourceCount);
-            if (computeInstruction.IsNone) {
-                throw new ArgumentException("A compute instruction is required.", nameof(computeInstruction));
-            }
-
-            _axes = axes.ToArray();
-            _batchCount = 1;
-            foreach (ref readonly MatrixIterationAxis axis in _axes.AsSpan())
-            {
-                ArgumentOutOfRangeException.ThrowIfZero(axis.Count);
-                if (axis.Count > uint.MaxValue) {
-                    throw new OverflowException("An axis batch count exceeds the 32-bit kernel interface.");
-                }
-                _batchCount = checked(_batchCount * axis.Count);
-            }
-
-            foreach (ref readonly var entry in operands)
-            {
-                int slot = entry.Slot;
-                ref readonly MatrixOperand operand = ref entry.Operand;
-                if ((uint)slot >= MatrixParallelTaskDescription.SourceCount || (OperandMask & (1 << slot)) != 0) {
-                    throw new ArgumentException($"Invalid or duplicate operand slot {slot}.", nameof(operands));
-                }
-                if (operand.Slicer.IsEmpty) {
-                    throw new ArgumentException($"Missing slicer in slot {slot}.", nameof(operands));
-                }
-                if (operand.Prefetch.IsNone && (!operand.WriteBack.IsNone || operand.Slicer.WaveAxis != -1)) {
-                    throw new ArgumentException($"Inconsistent operand instructions in slot {slot}.", nameof(operands));
-                }
-                if (operand.Prefetch.IsFloatFmaPack)
-                {
-                    // One 128-bit column per kernel in the shared SIMD register.
-                    uint group = operand.Prefetch.PackGroup;
-                    bool left = (MatrixPackType)operand.Prefetch.OpCode == MatrixPackType.FmaLeft;
-                    int axis = left ? operand.Slicer.MajorAxis : operand.Slicer.MinorAxis;
-                    if (group > 1 && axis >= 0) {
-                        _axes[axis] = _axes[axis].WithAlignment(group);
-                    }
-                }
-                Operands[slot] = operand;
-                OperandMask |= (byte)(1 << slot);
-            }
-            _descriptionBase = (ulong)Interlocked.Add(ref _nextDescription, MatrixParallelTaskDescription.SourceCount);
-            Scalars = scalars;
-            ComputeInstruction = computeInstruction;
-        }
-
-        internal bool TryGetWriteBackInstruction(
-                      int slot,
-                      out MatrixSimdInstruction instruction
-        )
-        {
-            instruction = (OperandMask & (1 << slot)) != 0 ? Operands[slot].WriteBack : MatrixSimdInstruction.None;
-            return !instruction.IsNone;
-        }
-
-        internal static sbyte AppendAxis(
-                              List<MatrixIterationAxis> axes,
-                              ulong length,
-                              int recommendedStride,
-                              uint alignment = 1
-        )
-        {
-            if (axes.Count >= MaxAxisCount) {
-                throw new InvalidOperationException($"An iteration chain supports at most {MaxAxisCount} axes.");
-            }
-
-            sbyte index = (sbyte)axes.Count;
-            axes.Add(new MatrixIterationAxis(length, recommendedStride, alignment));
-            return index;
-        }
-
-        #endregion
-
         #region L4 prediction
+
+        // Direct buffers have no L4 records. All batches are consumable at publication.
+        internal void PublishDirect()
+        {
+            foreach (MatrixSimdInstruction pack in Operator.Prefetch) {
+                if (!pack.IsNone) {
+                    throw new InvalidOperationException("A packed buffer requires L4 prediction.");
+                }
+            }
+            _predictCursor = Operator.BatchCount;
+            Volatile.Write(ref _pubCursor, _predictCursor);
+            CompletePrediction();
+        }
 
         public int PredictMission(
                    in Span<L4.AddressSource> requiredBuffer
         )
         {
-            Debug.Assert(requiredBuffer.Length >= MatrixParallelTaskDescription.SourceCount);
             ulong batchIndex;
             do
             {
                 batchIndex = Volatile.Read(ref _predictCursor);
-                if (batchIndex >= _batchCount) {
+                if (batchIndex >= Operator.BatchCount) {
                     return 0;
                 }
             } while (Interlocked.CompareExchange(ref _predictCursor, batchIndex + 1, batchIndex) != batchIndex);
-            MatrixParallelTaskDescription task = default;
-            InitTaskDescription(batchIndex, ref task, Span<MatrixRectangleStride>.Empty);
-            int count = 0;
-            for (int i = 0; i < MatrixParallelTaskDescription.SourceCount; i++)
-            {
-                ref readonly MatrixPredictSource source = ref task[i];
-                if ((OperandMask & (1 << i)) != 0 && !Operands[i].Prefetch.IsNone) {
-                    requiredBuffer[count++] = source.ToAddressSource(source.Config);
-                }
-            }
-            return count;
+            Span<MatrixAxisPosition> positions = stackalloc MatrixAxisPosition[MatrixOperator.MaxAxisCount];
+            return InitTaskDescription(batchIndex, requiredBuffer, positions, prefetchOnly: true);
         }
 
         /// <summary>
@@ -196,23 +108,17 @@ namespace Nitload.Mathematics.Numeric.Runtime
         }
 
         /// <summary>
-        ///   Returns current slice widths in kernels and total batch counts in logical axis order.
-        ///   The worker supplies mapped addresses in operand order; scalars are constant per
-        ///   scheduler.
+        ///   Returns sources in compact operand order and four logical axis positions. The address
+        ///   array uses this same order for the native kernel.
         /// </summary>
         internal bool TryGetNextMission(
                       Span<L4.AddressSource> sources,
-                      Span<MatrixRectangleStride> slices,
-                      Span<uint> widths,
-                      Span<uint> batches,
+                      Span<MatrixAxisPosition> positions,
                       out ulong batchIndex
         )
         {
-            Debug.Assert(widths.Length >= MaxAxisCount);
-            Debug.Assert(batches.Length >= MaxAxisCount);
-            Debug.Assert(!widths[..MaxAxisCount].Overlaps(batches[..MaxAxisCount]));
-            Debug.Assert(sources.Length >= MatrixParallelTaskDescription.SourceCount);
-            Debug.Assert(slices.Length >= MatrixParallelTaskDescription.SourceCount);
+            ArgumentOutOfRangeException.ThrowIfLessThan(positions.Length, MatrixOperator.MaxAxisCount);
+            Debug.Assert(sources.Length >= Operator.OperandCount);
             do
             {
                 batchIndex = Volatile.Read(ref _consumeCursor);
@@ -221,13 +127,7 @@ namespace Nitload.Mathematics.Numeric.Runtime
                 }
             } while (Interlocked.CompareExchange(ref _consumeCursor, batchIndex + 1, batchIndex) != batchIndex);
 
-            MatrixParallelTaskDescription description = default;
-            InitTaskDescription(batchIndex, ref description, slices, widths, batches);
-            for (int i = 0; i < MatrixParallelTaskDescription.SourceCount; i++)
-            {
-                ref readonly MatrixPredictSource source = ref description[i];
-                sources[i] = source.ToAddressSource(source.Config);
-            }
+            InitTaskDescription(batchIndex, sources[..Operator.OperandCount], positions[..MatrixOperator.MaxAxisCount]);
             return true;
         }
 
@@ -235,76 +135,118 @@ namespace Nitload.Mathematics.Numeric.Runtime
 
         #region Batch decoding and slice projection
 
+        [InlineArray(MatrixOperator.MaxOperandCount)]
+        private unsafe struct MatrixAlignment
+        {
+
+            private nuint handle;
+
+            public readonly MatrixAlignProc GetAlignProc(
+                                            int i
+            )
+            {
+                return (MatrixAlignProc)this[i];
+            }
+
+        }
+
+        private MatrixAlignment _alignHandle;
+        private readonly Lock _alignmentLock = new();
+        private volatile bool _alignmentReady;
+
+        bool IL4Predictor.IsReadyForPrediction => _alignmentReady && !IsFullyPredicted;
+
+        // Bind before prediction. The worker owns the context buffers for the duration of
+        // this call. Only the kernel entry points are shared across the L4 domain.
+        internal unsafe void InitAlignment(
+                             scoped ReadOnlySpan<SimdContextSlot> contexts
+        )
+        {
+            if (_alignmentReady) {
+                return;
+            }
+            lock (_alignmentLock)
+            {
+                if (_alignmentReady) {
+                    return;
+                }
+
+                // Keep operand indices even when prediction skips direct operands.
+                MatrixAlignment handles = default;
+                ReadOnlySpan<MatrixSimdInstruction> alignment = Operator.Alignment;
+                for (int i = 0; i < alignment.Length; i++)
+                {
+                    MatrixSimdInstruction instruction = alignment[i];
+                    ref readonly SimdContextSlot slot = ref contexts[instruction.ContextId];
+                    handles[i] = (nuint)slot.GetAlignHandle(slot.Buffer, instruction);
+                }
+                _alignHandle = handles;
+                _alignmentReady = true;
+            }
+        }
+
         // Axes are ordered outermost to innermost. The remaining quotient is the first index.
         private void DecodeBatch(
                      ulong batchIndex,
                      Span<MatrixAxisPosition> positions
         )
         {
-            Debug.Assert(batchIndex < _batchCount);
-            for (int i = _axes.Length - 1; i > 0; i--)
+            Debug.Assert(batchIndex < Operator.BatchCount);
+            positions[Operator.AxisCount..].Clear();
+            for (int i = Operator.AxisCount - 1; i > 0; i--)
             {
-                ref MatrixIterationAxis axis = ref _axes[i];
+                ref readonly MatrixIterationAxis axis = ref Operator.Axes[i];
                 (ulong quotient, ulong index) = ulong.DivRem(batchIndex, axis.Count);
                 positions[i] = axis.GetPositionUnchecked(index);
                 batchIndex = quotient;
             }
-            if (_axes.Length != 0) {
-                positions[0] = _axes[0].GetPositionUnchecked(batchIndex);
+            if (Operator.AxisCount != 0) {
+                positions[0] = Operator.Axes[0].GetPositionUnchecked(batchIndex);
             }
         }
 
         /// <summary>
         ///   Projects a batch once for all operands, independently of the L4 key.
         /// </summary>
-        private void InitTaskDescription(
+        private unsafe int InitTaskDescription(
                      ulong batchIndex,
-                     ref MatrixParallelTaskDescription task,
-                     Span<MatrixRectangleStride> slices,
-                     Span<uint> widths = default,
-                     Span<uint> batches = default
+                     Span<L4.AddressSource> sources,
+                     Span<MatrixAxisPosition> positions,
+                     bool prefetchOnly = false
         )
         {
-            Span<MatrixAxisPosition> positions = stackalloc MatrixAxisPosition[_axes.Length];
             DecodeBatch(batchIndex, positions);
-            if (!widths.IsEmpty)
+            ReadOnlySpan<MatrixSimdInstruction> prefetch = Operator.Prefetch;
+            ReadOnlySpan<MatrixSlicer> slicers = Operator.Slicers;
+            ReadOnlySpan<MatrixIterationAxis> layout = Operator.Axes;
+            uint* alignedWidths = stackalloc uint[MatrixOperator.MaxAxisCount];
+            int count = 0;
+            fixed (MatrixIterationAxis* axes = layout)
+            fixed (MatrixAxisPosition* current = positions)
             {
-                for (int i = 0; i < positions.Length; i++)
+                for (int i = 0; i < prefetch.Length; i++)
                 {
-                    widths[i] = positions[i].Length;
-                    batches[i] = (uint)positions[i].Count;
-                }
-                widths[positions.Length..MaxAxisCount].Clear();
-                batches[positions.Length..MaxAxisCount].Clear();
-            }
-            task = default;
-            for (int i = 0; i < MatrixParallelTaskDescription.SourceCount; i++)
-            {
-                ref readonly MatrixOperand operand = ref Operands[i];
-                if ((OperandMask & (1 << i)) == 0 || (slices.IsEmpty && operand.Prefetch.IsNone))
-                {
-                    if (!slices.IsEmpty) {
-                        slices[i] = default;
+                    if (prefetchOnly && prefetch[i].IsNone) {
+                        continue;
                     }
-                    continue;
-                }
-                task[i] = operand.Slicer.Project(positions, checked(_descriptionBase + (uint)i),
-                                                 out MatrixRectangleStride rectangle, operand.Prefetch);
-                task[i].PackInstruction = operand.Prefetch;
-                if (!slices.IsEmpty) {
-                    slices[i] = rectangle;
+                    ref readonly MatrixSlicer slicer = ref slicers[i];
+                    MatrixAlignProc align = _alignHandle.GetAlignProc(i);
+                    uint capacity = align(axes, current, alignedWidths);
+                    sources[count++] = new L4.AddressSource
+                    {
+                        Address = slicer.GetAddress(layout, positions),
+                        Size = checked(capacity * slicer.KernelSize),
+                        PackInstruction = prefetch[i].Mask,
+                        Description = checked(_descriptionBase + (uint)i)
+                    };
                 }
             }
+            return count;
         }
 
             #endregion
 
-        #region Synchronization and disposal
-
-        public void Dispose()
-        {
-            GC.SuppressFinalize(this);
-        }
+        #region Synchronization
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void ReturnAsyncHandle()

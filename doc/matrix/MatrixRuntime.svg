@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1570" height="1498" viewBox="0 0 1570 1498"
      role="img" xml:lang="en" aria-labelledby="title description">
   <title id="title">Matrix Compute Runtime</title>
-  <desc id="description">Follow one matrix batch from pinned storage through mixed-radix prediction and consumption. Direct operands bypass L4. Cached operands share a rectangular fill before the worker calls a four-pointer kernel. Amber marks pending publication and write-back. Red marks the guarded built-in compute path. The inset shows possible overlap across workers.</desc>
+  <desc id="description">Follow one matrix batch from pinned storage through mixed-radix prediction and consumption. Direct operands bypass L4. Cached operands share a rectangular fill before the worker calls a four-pointer kernel. Amber marks pending publication and write-back. Red marks the native ABI boundary. The inset shows possible overlap across workers.</desc>
   <defs>
     <style>
       text { font-family: "Segoe UI", Arial, sans-serif; fill: #172a3b; }
@@ -52,7 +52,7 @@
   <path d="M1163 70 h42" class="pending" marker-end="url(#arrow-pending)"/>
   <text x="1220" y="74" class="small">Abstract or pending handoff</text>
   <path d="M1163 95 h42" class="risk" marker-end="url(#arrow-risk)"/>
-  <text x="1220" y="99" class="small">Native integration blocked</text>
+  <text x="1220" y="99" class="small">Native ABI boundary</text>
   <path d="M1163 120 h42" class="refill" marker-end="url(#arrow-refill)"/>
   <text x="1220" y="124" class="small">Refill for later missions</text>
   </g>
@@ -97,7 +97,7 @@
   <text x="73" y="1239" class="step mono">05</text>
   <text x="73" y="1262" class="phase">Retire</text>
   <text x="201" y="288" class="lane">Matrix API</text>
-  <text x="201" y="307" class="small">Operator and slicer</text>
+  <text x="201" y="307" class="small">Matrix operator</text>
   <text x="471" y="288" class="lane">Dispatch and scheduler</text>
   <text x="471" y="307" class="small">Prediction and consumption cursors</text>
   <text x="741" y="288" class="lane">NUMA-local L4</text>
@@ -141,7 +141,7 @@
   <g aria-label="Submit matrix operation">
   <rect x="198" y="345" width="242" height="58" class="gap"/>
   <text x="211" y="368" class="subject">Pin storage and plan slots</text>
-  <text x="211" y="387" class="small amber">Operator owns pins until completion</text>
+  <text x="211" y="387" class="small amber">MatrixCompute holds pins</text>
   </g>
   <g aria-label="PublishMission">
   <rect x="468" y="345" width="242" height="58" class="gap"/>
@@ -162,9 +162,9 @@
   <g aria-label="Decode and publish">
   <g aria-label="Operand projection">
   <rect x="198" y="447" width="242" height="63" class="node"/>
-  <text x="211" y="470" class="subject mono">MatrixSlicer.Project</text>
-  <text x="211" y="489" class="small">Axis positions → source rectangle</text>
-  <text x="211" y="505" class="small">Wave count sets cache capacity</text>
+  <text x="211" y="470" class="subject mono">MatrixSlicer.GetAddress</text>
+  <text x="211" y="489" class="small">Axis positions → source offset</text>
+  <text x="211" y="505" class="small">AL sets packed capacity</text>
   </g>
   <g aria-label="PredictMission">
   <rect x="468" y="447" width="242" height="63" class="node"/>
@@ -198,12 +198,12 @@
   <text x="1008" y="584" class="small amber">The initial refill still needs a caller.</text>
   <g aria-label="Slot and instruction semantics">
     <rect x="198" y="536" width="242" height="151" fill="#eef4f3" stroke="#c7d5dd"/>
-    <text x="211" y="559" class="subject">Four operand slots</text>
-    <text x="211" y="582" class="small">OperandMask marks occupied slots.</text>
+    <text x="211" y="559" class="subject">Up to four operands</text>
+    <text x="211" y="582" class="small">Bind in kernel argument order.</text>
     <text x="211" y="603" class="small">None = 0xFFFFFFFF, not zero.</text>
-    <text x="211" y="630" class="small">Prediction compacts requests.</text>
-    <text x="211" y="650" class="small">Consumption preserves slot order</text>
-    <text x="211" y="670" class="small">and leaves gaps at address zero.</text>
+    <text x="211" y="630" class="small">Predict only cached operands.</text>
+    <text x="211" y="650" class="small">Workers pass matrix pointers</text>
+    <text x="211" y="670" class="small">in the original binding order.</text>
   </g>
   <text x="1008" y="626" class="subject amber">Direct-only batches</text>
   <text x="1008" y="648" class="small amber">Zero requests end L4 prediction.</text>
@@ -236,8 +236,8 @@
   <g aria-label="Pack function mat_io">
   <rect x="1278" y="895" width="242" height="68" class="node"/>
   <text x="1291" y="918" class="subject">Pack a source rectangle</text>
-  <text x="1291" y="937" class="small">Source, destination, rectangle*</text>
-  <text x="1291" y="953" class="small">Dimensions and stride in kernels</text>
+  <text x="1291" y="937" class="small">Source, destination, axes</text>
+  <text x="1291" y="953" class="small">Positions and optional data</text>
   </g>
   </g>
   <g aria-label="Compute">
@@ -251,17 +251,17 @@
   <rect x="1278" y="1011" width="242" height="66" class="risk-node"/>
   <text x="1291" y="1034" class="subject">Built-in compute path</text>
   <text x="1291" y="1053" class="small">C header matches the four pointers.</text>
-  <text x="1291" y="1069" class="small red">Default lookup still throws.</text>
+  <text x="1291" y="1069" class="small red">Lookup reads the mat_mk table.</text>
   </g>
   <rect x="198" y="1011" width="782" height="66" fill="#eef4f3" stroke="#c7d5dd"/>
   <text x="211" y="1035" class="subject mono">MatrixComputeProc</text>
   <text x="211" y="1058" class="small">Cdecl · four pointers</text>
   <text x="414" y="1035" class="subject mono">nuint*</text>
-  <text x="414" y="1058" class="small">4 slot addresses</text>
-  <text x="550" y="1035" class="subject mono">uint*</text>
-  <text x="550" y="1058" class="small">4 slice widths</text>
-  <text x="681" y="1035" class="subject mono">uint*</text>
-  <text x="681" y="1058" class="small">4 axis batch counts</text>
+  <text x="414" y="1058" class="small">Matrix pointers</text>
+  <text x="550" y="1035" class="subject mono">axis*</text>
+  <text x="550" y="1058" class="small">4 axes (96 bytes)</text>
+  <text x="681" y="1035" class="subject mono">position*</text>
+  <text x="681" y="1058" class="small">4 positions (64 bytes)</text>
   <text x="864" y="1035" class="subject mono">M256*</text>
   <text x="864" y="1058" class="small">32 scalar bytes</text>
   </g>

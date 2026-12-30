@@ -18,6 +18,9 @@ namespace Nitload.Common.HighPerformance.Memory
 
         int Id { get; set; }
 
+        /// <summary>False pauses refill at this predictor until its worker finishes setup.</summary>
+        bool IsReadyForPrediction => true;
+
         int PredictMission(in Span<L4.AddressSource> RequiredBuffer);
 
         void ReturnAsyncHandle();

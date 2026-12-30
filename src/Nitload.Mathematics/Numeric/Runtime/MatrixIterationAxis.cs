@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 // file="MatrixIterationAxis"
 // Project: ['.] nFramework
-// Copyright (c) Nitload.
+// Copyright (c) Nitload Space.
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
 
@@ -13,82 +13,52 @@ using System.Runtime.InteropServices;
 namespace Nitload.Mathematics.Numeric.Runtime
 {
     /// <summary>
-    ///   Offset and Length address the source. AlignedLength includes zero lanes in L4.
-    /// </summary>
-    internal readonly record struct MatrixAxisPosition(
-                                    ulong Index,
-                                    ulong Count,
-                                    ulong Offset,
-                                    uint Length,
-                                    uint AlignedLength
-    );
-
-    /// <summary>
-    ///   A contiguous kernel partition, independent of scheduling order.
+    ///   One logical batch. Offset and Width are measured in kernels.
     /// </summary>
     [StructLayout(LayoutKind.Sequential)]
-    internal readonly struct MatrixIterationAxis
+    public readonly record struct MatrixAxisPosition(ulong Offset, uint Index, uint Width);
+
+    /// <summary>
+    ///   Shared with nfn_matrix_axis. The first Remainder batches get one extra kernel.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public readonly struct MatrixIterationAxis
     {
 
-        private readonly uint additional_count;
-        private readonly uint alignedLongStride;
-        private readonly uint alignedStride;
-        private readonly uint stride;
-        internal readonly ulong Count;
+        internal static readonly MatrixIterationAxis Unsplit = new(0, 1, 0, 0);
 
-        private MatrixIterationAxis(
-                MatrixIterationAxis axis,
-                uint alignment
-        )
+        public readonly ulong Length;
+        public readonly uint Count;
+        public readonly uint Stride;
+        public readonly uint Remainder;
+
+        private MatrixIterationAxis(ulong length, uint count, uint stride, uint remainder)
         {
-            this = axis;
-            alignedStride = Align(stride, alignment);
-            alignedLongStride = additional_count == 0 ?
-                                alignedStride :
-                                Align((ulong)stride + 1, alignment);
+            Length = length;
+            Count = count;
+            Stride = stride;
+            Remainder = remainder;
         }
 
-        internal MatrixIterationAxis(
-                 ulong length,
-                 int recommendedStride,
-                 uint alignment = 1
-        )
+        internal MatrixIterationAxis(ulong length, int recommendedStride)
         {
             ArgumentOutOfRangeException.ThrowIfZero(length);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(recommendedStride);
-            Count = ulong.Max(1, length / (ulong)recommendedStride);
-            (ulong width, ulong remainder) = ulong.DivRem(length, Count);
-            stride = checked((uint)width);
-            additional_count = checked((uint)remainder);
-            this = WithAlignment(alignment);
+            Length = length;
+            Count = checked((uint)ulong.Max(1, length / (ulong)recommendedStride));
+            (ulong stride, ulong remainder) = ulong.DivRem(length, Count);
+            Stride = checked((uint)stride);
+            Remainder = (uint)remainder;
         }
 
-        internal ulong Length => (Count * stride) + additional_count;
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static uint Align(
-                             ulong width,
-                             uint alignment
-        )
-        {
-            return checked((uint)((width + alignment - 1) / alignment * alignment));
-        }
-
-        internal MatrixAxisPosition GetPositionUnchecked(
-                                    ulong index
-        )
+        internal MatrixAxisPosition GetPositionUnchecked(ulong index)
         {
             (ulong Offset, uint Length) slice = GetSliceUnchecked(index);
-            return new MatrixAxisPosition(index, Count, slice.Offset, slice.Length,
-                                          index < additional_count ?
-                                          alignedLongStride :
-                                          alignedStride);
+            return new MatrixAxisPosition(slice.Offset, (uint)index, slice.Length);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal (ulong Offset, uint Length) GetSlice(
-                                             ulong index
-        )
+        internal (ulong Offset, uint Length) GetSlice(ulong index)
         {
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
             return GetSliceUnchecked(index);
@@ -98,22 +68,11 @@ namespace Nitload.Mathematics.Numeric.Runtime
         ///   Requires an index strictly below Count.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal (ulong Offset, uint Length) GetSliceUnchecked(
-                                             ulong index
-        )
+        internal (ulong Offset, uint Length) GetSliceUnchecked(ulong index)
         {
             Debug.Assert(index < Count);
-            ulong offset = (index * stride) + ulong.Min(index, additional_count);
-            return (offset, stride + (index < additional_count ? 1U : 0U));
-        }
-
-        // Preserve the existing partition, including the longer leading slices.
-        internal MatrixIterationAxis WithAlignment(
-                                     uint alignment
-        )
-        {
-            ArgumentOutOfRangeException.ThrowIfZero(alignment);
-            return new MatrixIterationAxis(this, alignment);
+            ulong offset = index * Stride + ulong.Min(index, Remainder);
+            return (offset, Stride + (index < Remainder ? 1U : 0U));
         }
 
     }

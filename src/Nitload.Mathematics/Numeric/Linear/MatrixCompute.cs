@@ -7,56 +7,15 @@
 
 using Nitload.Common.HighPerformance.Memory;
 using Nitload.Common.HighPerformance.ProcessorAbstraction;
-using Nitload.Common.Internal;
-using Nitload.Mathematics;
 using Nitload.Mathematics.Numeric.Runtime;
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using System.Text;
-using System.Threading.Tasks;
 
-namespace Nitload.Mathematics.Numeric.Linear
+namespace Nitload.Mathematics.Numeric
 {
     public static unsafe partial class MatrixCompute
     {
-
-        /// <summary>
-        ///   The operator must call matrix.Storage.ReleaseMemoryPin() in a finally block
-        ///   after the last use of the returned slicer, including write-back.
-        /// </summary>
-        internal static MatrixSlicer Pin<T>(
-                                     Matrix<T> matrix,
-                                     sbyte major,
-                                     sbyte minor,
-                                     sbyte wave = -1
-        ) where T : unmanaged, INumber<T>
-        {
-            ArgumentNullException.ThrowIfNull(matrix);
-            if (matrix.Layout != MatrixLayout.DenseRectangle) {
-                throw new NotSupportedException("Direct rectangular projection requires dense storage.");
-            }
-
-            MatrixStorage<T> storage = matrix.Storage;
-            storage.PinMemory();
-            bool acquired = false;
-            try
-            {
-                MatrixSlicer slicer = new(major, minor, wave, (ulong)Unsafe.AsPointer(ref storage.First),
-                                          (ulong)matrix.KernelColumnLength, (ulong)matrix.KernelRowLength,
-                                          (uint)MatrixKernel<T>.Size);
-                acquired = true;
-                return slicer;
-            }
-            finally
-            {
-                if (!acquired) {
-                    storage.ReleaseMemoryPin();
-                }
-            }
-        }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static unsafe MatrixKernel* GetKernelAddressUnsafe<T>(
@@ -69,24 +28,25 @@ namespace Nitload.Mathematics.Numeric.Linear
             return (MatrixKernel*)(buffer + ((colLength * x) + y));
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void SequentialOperation(
-                            nuint* addresses,
-                            uint* widths,
-                            uint* batches,
-                            M256* scalars,
-                            MatrixSimdInstruction instruction,
-                            long count
-        )
+        private static void SequentialOperation(MatrixParallelScheduler scheduler, MatrixComputeProc compute)
         {
-            if ((count <= 256) || !MatrixParallel.IsParallelMeaningful)
+            MatrixOperator operation = scheduler.Operator;
+            Span<L4.AddressSource> sources = stackalloc L4.AddressSource[MatrixOperator.MaxOperandCount];
+            Span<MatrixAxisPosition> positions = stackalloc MatrixAxisPosition[MatrixOperator.MaxAxisCount];
+            nuint* addresses = stackalloc nuint[MatrixOperator.MaxOperandCount];
+            fixed (MatrixIterationAxis* axes = operation.Axes)
+            fixed (MatrixAxisPosition* current = positions)
+            fixed (M256* scalars = &operation.Scalars)
             {
-                MatrixComputeProc op = NumericalModule.GlobalContext.GetMultiKernelMatrixComputeHandle(instruction);
-                op(addresses, widths, batches, scalars);
-                return;
+                while (scheduler.TryGetNextMission(sources, positions, out _))
+                {
+                    for (int i = 0; i < operation.OperandCount; i++) {
+                        addresses[i] = (nuint)sources[i].Address;
+                    }
+                    compute(addresses, axes, current, scalars);
+                    scheduler.ReportMissionCompleted();
+                }
             }
-
-            throw new NotSupportedException("Parallel matrix dispatch is not yet implemented.");
         }
 
     }

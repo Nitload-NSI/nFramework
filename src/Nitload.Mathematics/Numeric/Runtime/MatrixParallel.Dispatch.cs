@@ -18,9 +18,22 @@ namespace Nitload.Mathematics.Numeric.Runtime
         private static (L4 Domain, int NumaId)[] _dispatchDomains = [];
         private static int _dispatchTicket = -1;
 
-        internal static void PublishMission(
-                             MatrixParallelScheduler scheduler
-        ) { }
+        /// <summary>Publish direct batches. Return false when the caller must execute them inline.</summary>
+        internal static bool PublishMission(MatrixParallelScheduler scheduler, bool allowPool)
+        {
+            scheduler.PublishDirect();
+            if (!allowPool || !IsParallelMeaningful || !TrySelectDispatchDomain(out var domain, out _)) {
+                return false;
+            }
+
+            domain.RegistPredictor(scheduler);
+            // The caller owns the three pins until every claimed batch has finished.
+            SpinWait wait = default;
+            while (!scheduler.IsFullyCompleted) {
+                wait.SpinOnce();
+            }
+            return true;
+        }
 
         internal static bool TrySelectDispatchDomain(
                              [NotNullWhen(true)] out L4? domain,

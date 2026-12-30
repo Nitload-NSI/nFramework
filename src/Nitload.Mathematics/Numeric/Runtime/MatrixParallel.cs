@@ -36,11 +36,14 @@ namespace Nitload.Mathematics.Numeric.Runtime
         internal static void Deinit()
         {
             Volatile.Write(ref _dispatchDomains, []);
-            _workRegion.ForeachThread(thread => {
-                thread.RequestStop();
-                thread.Dispose();
-            });
-            _workRegion.Dispose();
+            if (IsParallelSupported && IsInitialized)
+            {
+                _workRegion.ForeachThread(thread => {
+                    thread.RequestStop();
+                    thread.Dispose();
+                });
+                _workRegion.Dispose();
+            }
 
             ContextCount = 0;
             IsInitialized = false;
@@ -57,6 +60,12 @@ namespace Nitload.Mathematics.Numeric.Runtime
             }
             if (!IsParallelSupported)
             {
+                SIMDID local = new(MatrixParallelThread.GetSimdId());
+                MatrixComputeContext context = default;
+                NumericalModule.DefaultSIMDAlignment = LoadIntrinsicFunction(&context, local.Mask);
+                NumericalModule.GlobalContext = context;
+                NumericalModule.GlobalIntrinsicMask = local;
+                ContextCount = 1;
                 IsInitialized = true;
                 return;
             }

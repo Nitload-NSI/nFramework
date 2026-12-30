@@ -111,31 +111,20 @@ if(MSVC OR (CMAKE_C_COMPILER_ID STREQUAL "Clang" AND CMAKE_C_COMPILER_FRONTEND_V
 endif()
 
 if(CMAKE_C_COMPILER_ID STREQUAL "Clang" AND NFN_RESOLVED_ARCH_NAME STREQUAL "x86_64")
-  # Keep the intrinsic type system and builtin declarations visible to all TUs.
-  # The runtime dispatch contract still follows T_arch/T_feature at the function level.
+  # Entry points and dispatch run before ISA selection. Multi-kernel functions
+  # select their own ISA through the standard declaration macros.
   if(CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
-    target_compile_options(${PROJECT_NAME} PRIVATE
-      /clang:-mavx
-      /clang:-mavx2
-      /clang:-mfma
-      /clang:-mf16c
-      /clang:-mavx512f
-      /clang:-mavx512cd
-      /clang:-mavx512dq
-      /clang:-mavx512bw
-      /clang:-mavx512vl)
+    set(_clang_prefix "/clang:")
   else()
-    target_compile_options(${PROJECT_NAME} PRIVATE
-      -mavx
-      -mavx2
-      -mfma
-      -mf16c
-      -mavx512f
-      -mavx512cd
-      -mavx512dq
-      -mavx512bw
-      -mavx512vl)
+    set(_clang_prefix "")
   endif()
+  target_compile_options(${PROJECT_NAME} PRIVATE ${_clang_prefix}-msse4.2)
+  # Legacy single-kernel and dot-product files still use intrinsics outside
+  # their declared target features. Confine those requirements to these files.
+  set_property(SOURCE nfn-src/sk.fma.x86.c APPEND PROPERTY COMPILE_OPTIONS
+    ${_clang_prefix}-mavx2 ${_clang_prefix}-mfma)
+  set_property(SOURCE nfn-src/vector_dot.c APPEND PROPERTY COMPILE_OPTIONS
+    ${_clang_prefix}-mavx512f ${_clang_prefix}-mavx512vl)
 endif()
 
 target_include_directories(${PROJECT_NAME}

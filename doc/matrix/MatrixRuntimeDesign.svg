@@ -47,7 +47,7 @@
     <path d="M1135 66 H1180" class="pending" marker-end="url(#arrow-pending)"/>
     <text x="1194" y="71" class="node-detail">Pending or abstract handoff</text>
     <path d="M1135 92 H1180" class="risk" marker-end="url(#arrow-risk)"/>
-    <text x="1194" y="97" class="node-detail">Native integration blocked</text>
+    <text x="1194" y="97" class="node-detail">Native ABI boundary</text>
     <path d="M1135 113 H1180" class="refill" marker-end="url(#arrow-refill)"/>
     <text x="1194" y="118" class="node-detail refill-note">Refill predictions for later tasks</text>
   </g>
@@ -106,7 +106,7 @@
     <g aria-label="Matrix API chooses parallel execution">
       <rect x="52" y="212" width="268" height="62" class="gap"/>
       <text x="66" y="236" class="node-title">Pin operands and plan axes</text>
-      <text x="66" y="256" class="node-detail">Assign up to four explicit slots</text>
+      <text x="66" y="256" class="node-detail">Append in kernel argument order</text>
     </g>
     <g aria-label="Current runtime setup and managed baseline">
       <rect x="52" y="356" width="268" height="126" class="note"/>
@@ -159,13 +159,13 @@
       <text x="966" y="752" class="node-title">TryGetNextMission</text>
       <text x="966" y="772" class="node-detail">Claim one published batch via CAS</text>
     </g>
-    <g aria-label="The scheduler decodes coordinates and MatrixSlicer projects each occupied slot.">
+    <g aria-label="The scheduler decodes positions and each slicer computes its source address.">
       <rect x="352" y="810" width="268" height="62" class="node"/>
-      <text x="366" y="830" class="node-title">Repeat the same projection</text>
+      <text x="366" y="830" class="node-title">Reuse the offset calculation</text>
       <circle cx="599" cy="824" r="8" fill="#27766e"/>
       <path d="M595 824 l3 3 5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-      <text x="366" y="848" class="node-detail">Keep slot indices and source stride</text>
-      <text x="366" y="864" class="node-detail">Skip gaps using OperandMask</text>
+      <text x="366" y="848" class="node-detail">Use original axes and positions</text>
+      <text x="366" y="864" class="node-detail">Build sources in argument order</text>
     </g>
     <g aria-label="Only cached operands need L4.Map">
       <rect x="952" y="892" width="268" height="62" class="node"/>
@@ -192,8 +192,8 @@
     <g aria-label="The C pack kernel fills the L4 cache line when needed">
       <rect x="1252" y="1056" width="268" height="62" class="node"/>
       <text x="1266" y="1076" class="node-title">Pack a source rectangle</text>
-      <text x="1266" y="1094" class="node-detail">Pass the slot’s rectangle pointer:</text>
-      <text x="1266" y="1110" class="node-detail">columns, rows and source stride.</text>
+      <text x="1266" y="1094" class="node-detail">Pass axes and positions</text>
+      <text x="1266" y="1110" class="node-detail">with a null auxiliary pointer.</text>
     </g>
     <g aria-label="The worker merges direct and cached addresses in slot order">
       <rect x="952" y="1138" width="268" height="62" class="node"/>
@@ -204,11 +204,11 @@
       <rect x="352" y="1138" width="568" height="144" class="note"/>
       <text x="368" y="1163" class="node-title">MatrixComputeProc · Cdecl</text>
       <text x="368" y="1188" class="node-detail">1 · nuint*</text>
-      <text x="469" y="1188" class="node-detail">Four addresses in operand order, zero for unused slots</text>
-      <text x="368" y="1212" class="node-detail">2 · uint*</text>
-      <text x="469" y="1212" class="node-detail">Current slice widths in kernels, in axis order</text>
-      <text x="368" y="1236" class="node-detail">3 · uint*</text>
-      <text x="469" y="1236" class="node-detail">Total batch counts per axis, not current indices</text>
+      <text x="469" y="1188" class="node-detail">Consecutive addresses in kernel argument order</text>
+      <text x="368" y="1212" class="node-detail">2 · axis*</text>
+      <text x="469" y="1212" class="node-detail">Four fixed axes, 24 bytes each</text>
+      <text x="368" y="1236" class="node-detail">3 · position*</text>
+      <text x="469" y="1236" class="node-detail">Four positions, 16 bytes each</text>
       <text x="368" y="1260" class="node-detail">4 · M256*</text>
       <text x="469" y="1260" class="node-detail">Read-only scalar block shared across batches</text>
     </g>
@@ -221,7 +221,7 @@
     <g aria-label="The C compute kernel executes the matrix operation">
       <rect x="1252" y="1302" width="268" height="62" class="risk-node"/>
       <text x="1266" y="1326" class="node-title">Four-pointer C declaration</text>
-      <text x="1266" y="1346" class="node-detail abi-note">Built-in kernel lookup still blocked</text>
+      <text x="1266" y="1346" class="node-detail abi-note">Lookup reads the mat_mk table</text>
     </g>
     <g aria-label="The worker reports compute completion to the predictor">
       <rect x="952" y="1384" width="268" height="62" class="node"/>

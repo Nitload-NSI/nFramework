@@ -61,6 +61,8 @@ namespace Nitload.Mathematics.Numeric.Runtime
     internal unsafe struct SimdContextSlot
     {
 
+        public delegate* managed<void*, MatrixSimdInstruction, MatrixAlignProc> GetAlignHandle { get; init; }
+
         public delegate* managed<void*, MatrixSimdInstruction, MatrixComputeProc> GetMKHandle { get; init; }
 
         public delegate* managed<void*, MatrixSimdInstruction, MatrixPackProc> GetPackHandle { get; init; }
@@ -82,11 +84,21 @@ namespace Nitload.Mathematics.Numeric.Runtime
 
         internal static SimdContextSlot Slot { get; } = new()
         {
+            GetAlignHandle = &GetMultiKernelMatrixAlignHandle,
             GetMKHandle = &GetMultiKernelMatrixComputeHandle,
             GetPackHandle = &GetMultiKernelMatrixPackHandle,
             InitBySIMDID = &InitBySIMDID,
             Size = Unsafe.SizeOf<TContext>()
         };
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static MatrixAlignProc GetMultiKernelMatrixAlignHandle(
+                                       void* contextPtr,
+                                       MatrixSimdInstruction instruction
+        )
+        {
+            return ((TContext*)contextPtr)->GetMultiKernelMatrixAlignHandle(instruction);
+        }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static MatrixComputeProc
